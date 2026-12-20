@@ -468,6 +468,82 @@ def create_app(test_config=None):
         return render_template("post_detail.html", post=post, reviewing=True)
 
 
+    # Proverava datum, cenu i vezu aktivnosti sa objavom.
+    @app.route("/aktivnosti/nova", methods=["GET", "POST"])
+    @roles_required("clan")
+    def new_activity():
+        types = ActivityType.query.filter(ActivityType.valid_from <= date.today()).order_by(ActivityType.name).all()
+        posts = Post.query.filter_by(member_id=session["user_id"], status="objavljena").order_by(Post.created_at.desc()).all()
+        # Obrađuje podatke poslate kroz formu.
+        if request.method == "POST":
+            # Izvršava obradu uz hvatanje grešaka.
+            try:
+                type_id = request.form.get("type_id", "").strip()
+                activity_date = date.fromisoformat(request.form.get("activity_date", ""))
+                type_row = db.session.get(ActivityType, type_id)
+                post_id = request.form.get("post_id") or None
+                post = db.session.get(Post, post_id) if post_id else None
+                # Proverava vrstu aktivnosti i dozvoljeni datum.
+                if not type_row or type_row.valid_from > activity_date or activity_date > date.today():
+                    raise ValueError("Izaberite važeći tip aktivnosti i datum koji nije u budućnosti.")
+                effective_type = ActivityType.query.filter_by(name=type_row.name).filter(
+                    ActivityType.valid_from <= activity_date
+                ).order_by(ActivityType.valid_from.desc()).first()
+                # Proverava da je cena važila na datum aktivnosti.
+                if not effective_type or effective_type.id != type_row.id:
+                    raise ValueError("Za izabrani datum izaberite cenu koja je tada važila.")
+                # Proverava vlasništvo i status povezane objave.
+                if post_id and (not post or post.member_id != session["user_id"] or post.status != "objavljena"):
+                    raise ValueError("Povezana objava mora biti vaša i objavljena.")
+                duplicate_query = Activity.query.filter_by(
+                    member_id=session["user_id"], type_id=type_id, activity_date=activity_date
+                )
+                duplicate_query = duplicate_query.filter(Activity.post_id.is_(None)) if not post else duplicate_query.filter_by(post_id=post.id)
+                # Sprečava ponovno evidentiranje iste aktivnosti.
+                if duplicate_query.first():
+                    raise ValueError("Ista aktivnost je već evidentirana za ovaj datum.")
+                db.session.add(Activity(member_id=session["user_id"], type_id=type_id, post_id=post.id if post else None, activity_date=activity_date))
+                db.session.commit()
+                flash("Aktivnost je evidentirana i čeka potvrdu menadžera.", "success")
+                return redirect(url_for("index"))
+            # Obrađuje grešku i sprečava prekid aplikacije.
+            except (ValueError, TypeError) as error:
+                message = str(error)
+                # Zamenjuje tehničku grešku razumljivom porukom.
+                if not message or "Invalid isoformat string" in message or "invalid literal" in message:
+                    message = "Proverite datum i tip aktivnosti."
+                flash(message, "error")
+        return render_template("activity_form.html", types=types, posts=posts)
+
+
+    # Prikazuje aktivnosti koje tim evidentira.
+    @app.get("/menadzer/aktivnosti")
+    @roles_required("menadzer", "administrator")
+    def manager_activities():
+        activities = Activity.query.order_by(Activity.activity_date.desc()).all()
+        return render_template("manager_activities.html", activities=activities)
+
+
+    # Čuva odluku o potvrdi ili odbijanju aktivnosti.
+    @app.post("/menadzer/aktivnosti/<activity_id>")
+    @roles_required("menadzer", "administrator")
+    def review_activity(activity_id):
+        activity = db.get_or_404(Activity, activity_id)
+        decision = request.form.get("decision", "")
+        # Proverava da aktivnost još čeka odluku.
+        if activity.status != "na_cekanju" or decision not in {"odobrena", "odbijena"}:
+            flash("Aktivnost je već pregledana ili odluka nije ispravna.", "error")
+        # Proverava da li je aktivnost već u obračunu.
+        elif PayrollItem.query.filter_by(activity_id=activity.id).first():
+            flash("Aktivnost već pripada obračunu i ne može se menjati.", "error")
+        # Nastavlja obradu prema ishodu prethodnog bloka.
+        else:
+            activity.status = decision
+            db.session.commit()
+            flash("Odluka o aktivnosti je sačuvana.", "success")
+        return redirect(url_for("manager_activities"))
+
+
     # Pravi tabele koje nedostaju u bazi.
     @app.cli.command("init-db")
     def init_db():

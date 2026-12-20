@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Pregled aktivnosti{% endblock %}
+{% block content %}
+{# Prikazuje svrhu pregleda aktivnosti. #}
+<section class="page-heading">
+  <div>
+    <span class="eyebrow"><span class="eyebrow-dot"></span> PROVERA DOPRINOSA</span>
+    <h1>Aktivnosti tima.</h1>
+    <p>Potvrdite evidentirani rad. Administrator pravi obračun od potvrđenih aktivnosti.</p>
+  </div>
+</section>
+{# Prikazuje aktivnosti i odluke koje su još dostupne. #}
+<section class="panel">
+  {% if activities %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>ČLAN</th><th>AKTIVNOST</th><th>POVEZANA OBJAVA</th><th>DATUM</th><th>STATUS</th><th>ODLUKA</th></tr></thead>
+    <tbody>
+      {% for activity in activities %}
+      <tr>
+        <td>{{ activity.member.full_name }}</td>
+        <td class="row-title">{{ activity.activity_type.name }} <small class="muted">{{ '%.2f'|format(activity.activity_type.amount) }} RSD</small></td>
+        <td>{% if activity.post %}<a class="text-link" href="{{ url_for('view_post', post_id=activity.post.id) }}">{{ activity.post.title }}</a>{% else %}<span class="muted">Samostalni rad</span>{% endif %}</td>
+        <td>{{ activity.activity_date.strftime('%d.%m.%Y') }}</td>
+        <td><span class="status status-{{ activity.status }}">{{ {'na_cekanju':'Na potvrdi','odobrena':'Potvrđena','odbijena':'Odbijena'}[activity.status] }}</span></td>
+        <td>
+          {# Odluka je dostupna dok aktivnost čeka pregled. #}
+          {% if activity.status == 'na_cekanju' %}
+          <form class="inline-actions" method="post" action="{{ url_for('review_activity', activity_id=activity.id) }}">
+            <button class="mini-approve" name="decision" value="odobrena" title="Potvrdi">✓</button>
+            <button class="mini-reject" name="decision" value="odbijena" title="Odbij">×</button>
+          </form>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty-state"><span class="empty-icon">✳</span><b>Još nema prijavljenih aktivnosti.</b><span>Kada članovi evidentiraju svoj rad, on će se pojaviti ovde.</span></div>
+  {% endif %}
+</section>
+{% endblock %}
