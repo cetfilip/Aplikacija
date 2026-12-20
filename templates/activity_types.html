@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Tipovi aktivnosti{% endblock %}
+{% block content %}
+<section class="page-heading">
+    <div>
+        <span class="eyebrow">
+        <span class="eyebrow-dot"></span> PODEŠAVANJA NAKNADA</span>
+        <h1>Vrednujte vrste rada.</h1>
+        <p>Cena važi od izabranog datuma. Promena naknade dodaje novi zapis i čuva prethodnu istoriju.</p>
+    </div>
+</section>
+<form class="form-card wide-form" method="post">
+    <span class="eyebrow">DODAJTE NOVU VAŽEĆU CENU</span>
+    <div class="form-grid">
+        <label>Naziv aktivnosti<input name="name" maxlength="100" required placeholder="Npr. Dizajn objave"></label>
+        <label>Iznos (RSD)<input name="amount" inputmode="decimal" type="number" min="0" step="0.01" required placeholder="0.00"></label>
+        <label>Važi od<input name="valid_from" type="date" required value="{{ today }}"></label>
+    </div>
+    <div class="form-actions">
+        <span class="muted">Postojeće cene ostaju sačuvane.</span>
+        <button class="button primary">Dodaj tip aktivnosti <span>↗</span>
+        </button>
+    </div>
+</form>
+<section class="panel">
+    <div class="panel-heading"><div>
+        <span class="eyebrow">VAŽEĆI I RANIJI ZAPISI</span>
+        <h2>Cenovnik aktivnosti</h2>
+    </div>
+</div>
+{% if types %}
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>AKTIVNOST</th>
+                <th>VAŽI OD</th>
+                <th>NAKNADA</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for type in types %}
+            <tr>
+                <td class="row-title">{{ type.name }}</td>
+                <td>{{ type.valid_from.strftime('%d.%m.%Y') }}</td>
+                <td class="amount">{{ '%.2f'|format(type.amount) }} <small>RSD</small></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-inline">Nema dodatih tipova.</div>
+{% endif %}
+</section>
+{% endblock %}

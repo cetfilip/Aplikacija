@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Mesečni obračuni{% endblock %}
+
+{# Prikazuje pregled obračuna dostupan administratoru. #}
+{% block content %}
+<section class="page-heading">
+    <div>
+        <span class="eyebrow"><span class="eyebrow-dot"></span> NAKNADE ČLANOVA</span>
+        <h1>Obračuni</h1>
+        <p>Ukupan iznos se računa iz pojedinačnih naknada.</p>
+    </div>
+    <a class="button primary" href="{{ url_for('new_payroll') }}">Novi obračun <span>↗</span></a>
+</section>
+
+{# Prikazuje izračunate iznose i broj stavki svakog obračuna. #}
+<section class="panel">
+    {% if pay_rows %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>ČLAN</th><th>MESEC</th><th>AKTIVNOSTI</th><th>UKUPNO</th><th>STATUS</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for row in pay_rows %}
+                <tr>
+                    <td class="row-title">{{ row.member.full_name }}</td>
+                    <td>{{ row.month.strftime('%m.%Y') }}</td>
+                    <td>{{ broj_stavki[row.id] }}</td>
+                    <td class="amount">{{ '%.2f'|format(totals[row.id]) }} <small>RSD</small></td>
+                    <td><span class="status status-{{ row.status }}">{{ {'nacrt':'Nacrt','odobren':'Odobren','isplacen':'Isplaćen'}[row.status] }}</span></td>
+                    <td><a class="arrow-link" href="{{ url_for('payroll_detail', payroll_id=row.id) }}">→</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {# Nudi kreiranje prvog obračuna kada nema zapisa. #}
+    <div class="empty-state">
+        <span class="empty-icon">✳</span>
+        <b>Još nema mesečnih obračuna.</b>
+        <span>Kreirajte nacrt na osnovu potvrđenih aktivnosti.</span>
+        <a class="button outline" href="{{ url_for('new_payroll') }}">Napravi prvi obračun</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

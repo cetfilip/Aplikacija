@@ -103,7 +103,6 @@ def create_app(test_config=None):
     def upload_too_large(error):
         return render_template("upload_error.html"), 413
 
-
     # Uklanja datoteke priloga sa diska.
     def remove_files(names):
         # Prolazi kroz zapise i obrađuje svaki izabrani element.
@@ -114,7 +113,6 @@ def create_app(test_config=None):
             # Obrađuje grešku i sprečava prekid aplikacije.
             except OSError:
                 app.logger.exception("Nije moguće ukloniti medij %s", name)
-
 
     # Čuva objavu i priloge i uklanja datoteke ako čuvanje ne uspe.
     def save_post(post, uploads, removed_media=()):
@@ -149,14 +147,12 @@ def create_app(test_config=None):
         remove_files(removed_names)
         return True
 
-
     # Dostavlja prijavljenog korisnika i današnji datum šablonima.
     @app.context_processor
     def inject_user():
         user = db.session.get(User, session.get("user_id")) if session.get("user_id") else None
         today = date.today()
         return {"current_user": user, "today": today.isoformat(), "max_month": today.strftime("%Y-%m")}
-
 
     # Preusmerava neprijavljenog korisnika na prijavu.
     def login_required(view):
@@ -169,7 +165,6 @@ def create_app(test_config=None):
                 return redirect(url_for("login"))
             return view(*args, **kwargs)
         return wrapped
-
 
     # Proverava da korisnik ima dozvoljenu ulogu.
     def roles_required(*roles):
@@ -192,7 +187,6 @@ def create_app(test_config=None):
             return wrapped
         return decorate
 
-
     # Učitava aktivnog korisnika iz sesije.
     def signed_in_user():
         user = db.session.get(User, session.get("user_id"))
@@ -201,7 +195,6 @@ def create_app(test_config=None):
             session.clear()
             return None
         return user
-
 
     # Prikazuje pregled objava i aktivnosti prijavljenog korisnika.
     @app.get("/")
@@ -228,7 +221,6 @@ def create_app(test_config=None):
         return render_template("dashboard.html", posts=posts, activities=activities,
                                broj_objava=len(posts), broj_aktivnosti=len(activities))
 
-
     # Proverava podatke za prijavu i postavlja sesiju.
     @app.route("/prijava", methods=["GET", "POST"])
     def login():
@@ -246,14 +238,12 @@ def create_app(test_config=None):
             flash("Korisničko ime ili lozinka nisu ispravni.", "error")
         return render_template("login.html")
 
-
     # Završava korisničku sesiju.
     @app.post("/odjava")
     def logout():
         session.clear()
         flash("Uspešno ste se odjavili.", "info")
         return redirect(url_for("index"))
-
 
     # Proverava podatke i pravi nalog člana.
     @app.route("/registracija", methods=["GET", "POST"])
@@ -282,7 +272,6 @@ def create_app(test_config=None):
                     db.session.rollback()
                     flash("Imejl ili korisničko ime već postoji.", "error")
         return render_template("register.html")
-
 
     # Prima novu objavu i njene priloge.
     @app.route("/objave/nova", methods=["GET", "POST"])
@@ -315,7 +304,6 @@ def create_app(test_config=None):
                         flash("Objava je poslata menadžeru na pregled.", "success")
                         return redirect(url_for("index"))
         return render_template("post_form.html", post=None)
-
 
     # Omogućava autoru da doradi vraćenu objavu.
     @app.route("/objave/<post_id>/izmena", methods=["GET", "POST"])
@@ -363,7 +351,6 @@ def create_app(test_config=None):
                         return redirect(url_for("index"))
         return render_template("post_form.html", post=post)
 
-
     # Briše dozvoljenu objavu i njene priloge.
     @app.post("/objave/<post_id>/obrisi")
     @roles_required("clan")
@@ -384,7 +371,6 @@ def create_app(test_config=None):
             flash("Objava je obrisana.", "success")
         return redirect(url_for("index"))
 
-
     # Beleži da je autor objavio odobrenu objavu.
     @app.post("/objave/<post_id>/objavljena")
     @roles_required("clan")
@@ -397,7 +383,6 @@ def create_app(test_config=None):
         db.session.commit()
         flash("Objava je označena kao objavljena na mreži.", "success")
         return redirect(url_for("view_post", post_id=post.id))
-
 
     # Prikazuje prilog korisniku sa pravom pristupa.
     @app.get("/mediji/<media_id>")
@@ -413,7 +398,6 @@ def create_app(test_config=None):
         response.headers["Cache-Control"] = "private, no-store"
         return response
 
-
     # Prikazuje objavu nakon provere pristupa.
     @app.get("/objave/<post_id>")
     @login_required
@@ -428,7 +412,6 @@ def create_app(test_config=None):
             abort(403)
         return render_template("post_detail.html", post=post)
 
-
     # Prikazuje i filtrira objave za pregled.
     @app.get("/menadzer/objave")
     @roles_required("menadzer", "administrator")
@@ -439,7 +422,6 @@ def create_app(test_config=None):
         if status in POST_STATUSES:
             query = query.filter_by(status=status)
         return render_template("manager_posts.html", posts=query.order_by(Post.created_at.desc()).all(), selected_status=status, statuses=sorted(POST_STATUSES))
-
 
     # Čuva odluku menadžera o objavi.
     @app.route("/menadzer/objave/<post_id>", methods=["GET", "POST"])
@@ -466,7 +448,6 @@ def create_app(test_config=None):
                 flash("Odluka je sačuvana.", "success")
                 return redirect(url_for("manager_posts"))
         return render_template("post_detail.html", post=post, reviewing=True)
-
 
     # Proverava datum, cenu i vezu aktivnosti sa objavom.
     @app.route("/aktivnosti/nova", methods=["GET", "POST"])
@@ -515,14 +496,12 @@ def create_app(test_config=None):
                 flash(message, "error")
         return render_template("activity_form.html", types=types, posts=posts)
 
-
     # Prikazuje aktivnosti koje tim evidentira.
     @app.get("/menadzer/aktivnosti")
     @roles_required("menadzer", "administrator")
     def manager_activities():
         activities = Activity.query.order_by(Activity.activity_date.desc()).all()
         return render_template("manager_activities.html", activities=activities)
-
 
     # Čuva odluku o potvrdi ili odbijanju aktivnosti.
     @app.post("/menadzer/aktivnosti/<activity_id>")
@@ -543,6 +522,148 @@ def create_app(test_config=None):
             flash("Odluka o aktivnosti je sačuvana.", "success")
         return redirect(url_for("manager_activities"))
 
+    # Učitava naknade stavki i sabira ih u Pythonu.
+    # Sabira naknade stavki obračuna u Pythonu.
+    def payroll_total(payroll_id):
+        iznosi = db.session.query(ActivityType.amount).join(
+            Activity, Activity.type_id == ActivityType.id
+        ).join(PayrollItem, PayrollItem.activity_id == Activity.id).filter(
+            PayrollItem.payroll_id == payroll_id
+        ).all()
+        return sum((iznos for (iznos,) in iznosi), Decimal("0.00"))
+
+    # Prikazuje obračune koje administrator može da pregleda.
+    # Prikazuje obračune i računa ukupne naknade po članu.
+    @app.get("/obracuni")
+    @roles_required("administrator")
+    def payroll_list():
+        pay_rows = Payroll.query.order_by(Payroll.month.desc(), Payroll.id.desc()).all()
+        # Učitava pojedinačne naknade za sve obračune.
+        stavke = db.session.query(PayrollItem.payroll_id, ActivityType.amount).join(
+            Activity, Activity.id == PayrollItem.activity_id
+        ).join(ActivityType, ActivityType.id == Activity.type_id).all()
+        # Sabira naknade po obračunu u Pythonu.
+        totals = {row.id: Decimal("0.00") for row in pay_rows}
+        # Priprema broj stavki za svaki obračun.
+        broj_stavki = {row.id: 0 for row in pay_rows}
+        # Prolazi kroz zapise i obrađuje svaki izabrani element.
+        for payroll_id, iznos in stavke:
+            totals[payroll_id] += iznos
+            # Uvećava broj aktivnosti koje pripadaju obračunu.
+            broj_stavki[payroll_id] += 1
+        return render_template("payroll_list.html", pay_rows=pay_rows, totals=totals, broj_stavki=broj_stavki)
+
+    # Administratoru omogućava da napravi obračun od odobrenih aktivnosti.
+    @app.route("/obracuni/novi", methods=["GET", "POST"])
+    @roles_required("administrator")
+    def new_payroll():
+        members = User.query.filter_by(role="clan", active=True).order_by(User.last_name, User.first_name).all()
+        # Obrađuje podatke poslate kroz formu.
+        if request.method == "POST":
+            # Izvršava obradu uz hvatanje grešaka.
+            try:
+                member_id = request.form.get("member_id", "").strip()
+                month_text = request.form.get("month", "")
+                month = date.fromisoformat(month_text + "-01") if len(month_text) == 7 else date.fromisoformat(month_text)
+                member = db.session.get(User, member_id)
+                first_day = month.replace(day=1)
+                # Proverava da je izabrani korisnik aktivan član.
+                if not member or member.role != "clan" or not member.active:
+                    raise ValueError("Izaberite aktivnog člana.")
+                # Proverava da je mesec dozvoljen i da datum označava prvi dan.
+                if month.day != 1 or month > date.today().replace(day=1):
+                    raise ValueError("Izaberite prvi dan ovog ili prethodnog meseca.")
+                # Sprečava drugi obračun za istog člana i mesec.
+                if Payroll.query.filter_by(member_id=member_id, month=first_day).first():
+                    raise ValueError("Obračun za ovog člana i mesec već postoji.")
+                payroll = Payroll(member_id=member_id, month=first_day, status="nacrt")
+                db.session.add(payroll)
+                db.session.flush()
+                already_assigned = db.session.query(PayrollItem.activity_id)
+                eligible = Activity.query.filter_by(member_id=member_id, status="odobrena").filter(
+                    Activity.activity_date >= first_day,
+                    Activity.activity_date < (first_day.replace(day=28) + timedelta(days=4)).replace(day=1),
+                    ~Activity.id.in_(already_assigned),
+                ).all()
+                # Odbija prazan obračun kako bi se kasnije mogao napraviti za isti mesec.
+                # Sprečava obračun bez odobrenih aktivnosti.
+                if not eligible:
+                    raise ValueError("Nema novih odobrenih aktivnosti za izabrani mesec.")
+                # Povezuje odobrene aktivnosti sa novim obračunom.
+                # Prolazi kroz zapise i obrađuje svaki izabrani element.
+                for activity in eligible:
+                    db.session.add(PayrollItem(activity_id=activity.id, payroll_id=payroll.id))
+                db.session.commit()
+                flash(f"Nacrt obračuna je napravljen za {len(eligible)} aktivnosti. Iznos se računa iz stavki.", "success")
+                return redirect(url_for("payroll_detail", payroll_id=payroll.id))
+            # Obrađuje grešku i sprečava prekid aplikacije.
+            except (ValueError, TypeError) as error:
+                db.session.rollback()
+                message = str(error)
+                # Zamenjuje tehničku grešku razumljivom porukom.
+                if not message or "Invalid isoformat string" in message or "invalid literal" in message:
+                    message = "Proverite člana i izabrani mesec."
+                flash(message, "error")
+        return render_template("payroll_form.html", members=members)
+
+    # Prikazuje stavke i izračunatu naknadu obračuna.
+    @app.get("/obracuni/<payroll_id>")
+    @roles_required("administrator")
+    def payroll_detail(payroll_id):
+        payroll = db.get_or_404(Payroll, payroll_id)
+        total = payroll_total(payroll.id)
+        return render_template("payroll_detail.html", payroll=payroll, total=total)
+
+    # Proverava dozvoljeni prelaz statusa obračuna.
+    @app.post("/obracuni/<payroll_id>/status")
+    @roles_required("administrator")
+    def update_payroll_status(payroll_id):
+        payroll = db.get_or_404(Payroll, payroll_id)
+        decision = request.form.get("status", "")
+        allowed = {"nacrt": {"odobren"}, "odobren": {"isplacen"}, "isplacen": set()}
+        # Proverava da li je izabrana dozvoljena odluka.
+        if decision not in allowed.get(payroll.status, set()):
+            flash("Dozvoljen redosled je nacrt → odobren → isplaćen.", "error")
+        # Proverava da obračun ima stavke pre odobrenja.
+        elif decision == "odobren" and not payroll.items:
+            flash("Prazan obračun ne može biti odobren.", "error")
+        # Nastavlja obradu prema ishodu prethodnog bloka.
+        else:
+            payroll.status = decision
+            db.session.commit()
+            flash("Status obračuna je ažuriran.", "success")
+        return redirect(url_for("payroll_detail", payroll_id=payroll.id))
+
+    # Dodaje i prikazuje vrste aktivnosti sa važećim cenama.
+    @app.route("/administrator/tipovi-aktivnosti", methods=["GET", "POST"])
+    @roles_required("administrator")
+    def activity_types():
+        # Obrađuje podatke poslate kroz formu.
+        if request.method == "POST":
+            name = request.form.get("name", "").strip()
+            valid_text = request.form.get("valid_from", "")
+            amount_text = request.form.get("amount", "").strip().replace(",", ".")
+            # Izvršava obradu uz hvatanje grešaka.
+            try:
+                amount = Decimal(amount_text)
+                valid_from = date.fromisoformat(valid_text)
+                # Proverava naziv vrste aktivnosti i iznos naknade.
+                if not name or len(name) > 100 or amount < 0 or not amount.is_finite():
+                    raise ValueError("Naziv mora biti popunjen, a naknada nenegativna.")
+                db.session.add(ActivityType(name=name, amount=amount, valid_from=valid_from))
+                db.session.commit()
+                flash("Dodat je tip aktivnosti. Stara cena ostaje nepromenjena.", "success")
+                return redirect(url_for("activity_types"))
+            # Obrađuje grešku i sprečava prekid aplikacije.
+            except (ValueError, InvalidOperation, TypeError) as error:
+                db.session.rollback()
+                flash(str(error) or "Unesite ispravnu naknadu i datum.", "error")
+            # Obrađuje grešku i sprečava prekid aplikacije.
+            except IntegrityError:
+                db.session.rollback()
+                flash("Tip sa istim nazivom već postoji od tog datuma.", "error")
+        types = ActivityType.query.order_by(ActivityType.name, ActivityType.valid_from.desc()).all()
+        return render_template("activity_types.html", types=types)
 
     # Pravi tabele koje nedostaju u bazi.
     @app.cli.command("init-db")
@@ -551,8 +672,31 @@ def create_app(test_config=None):
         db.create_all()
         print("Tabele su napravljene.")
 
+    # Dodaje probne naloge i vrste aktivnosti u praznu bazu.
+    @app.cli.command("seed-demo")
+    def seed_demo():
+        """Add clearly marked demo accounts and activity types to an empty database."""
+        db.create_all()
+        # Sprečava ponovno dodavanje probnih naloga.
+        if User.query.first():
+            print("Baza već sadrži korisnike; probni podaci nisu dodati.")
+            return
+        demo_users = [
+            ("Ana", "Članović", "ana@example.test", "ana", "clan", "Clan2026!"),
+            ("Milan", "Menadžerović", "milan@example.test", "menadzer", "menadzer", "Menadzer2026!"),
+            ("Admin", "Primerić", "admin@example.test", "admin", "administrator", "Admin2026!"),
+        ]
+        # Prolazi kroz zapise i obrađuje svaki izabrani element.
+        for first, last, email, username, role, password in demo_users:
+            db.session.add(User(first_name=first, last_name=last, email=email, username=username, role=role, password_hash=generate_password_hash(password)))
+        db.session.add_all([
+            ActivityType(name="Kreiranje objave", amount=Decimal("1200.00"), valid_from=date(2026, 1, 1)),
+            ActivityType(name="Priprema vizuala", amount=Decimal("800.00"), valid_from=date(2026, 1, 1)),
+            ActivityType(name="Vođenje kampanje", amount=Decimal("2000.00"), valid_from=date(2026, 1, 1)),
+        ])
+        db.session.commit()
+        print("Dodati su probni nalozi i tri tipa aktivnosti. Lozinke su navedene u README-u.")
 
     return app
-
 
 app = create_app()

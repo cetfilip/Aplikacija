@@ -8,6 +8,10 @@
     <h1>Aktivnosti tima.</h1>
     <p>Potvrdite evidentirani rad. Administrator pravi obračun od potvrđenih aktivnosti.</p>
   </div>
+  {# Pristup obračunima prikazuje samo administratoru. #}
+  {% if current_user.role == 'administrator' %}
+  <a class="button quiet" href="{{ url_for('payroll_list') }}">Otvori obračune ↗</a>
+  {% endif %}
 </section>
 {# Prikazuje aktivnosti i odluke koje su još dostupne. #}
 <section class="panel">

@@ -1,6 +1,32 @@
 <!doctype html>
-<html lang="sr-Latn"><head><meta charset="utf-8"><title>Klub Komunikacije</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
-<body><header><a href="{{ url_for('index') }}">Klub Komunikacije</a>
-{% if current_user %}<form method="post" action="{{ url_for('logout') }}"><button>Odjava</button></form>
-{% else %}<a href="{{ url_for('login') }}">Prijava</a> <a href="{{ url_for('register') }}">Registracija</a>{% endif %}</header><main class="page-shell">{% block content %}{% endblock %}</main></body></html>
+<html lang="sr-Latn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Objave{% endblock %} · Klub Komunikacije</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">K</span><span>klub<span class="brand-muted">.komunikacije</span></span></a>
+    <nav class="nav-links">
+      {% if current_user %}
+        <a href="{{ url_for('index') }}">Pregled</a>
+        {% if current_user.role == 'clan' %}<a href="{{ url_for('new_post') }}">Nova objava</a><a href="{{ url_for('new_activity') }}">Evidentiraj rad</a>{% endif %}
+        {% if current_user.role in ['menadzer','administrator'] %}<a href="{{ url_for('manager_posts') }}">Objave</a><a href="{{ url_for('manager_activities') }}">Aktivnosti</a>{% endif %}
+        {% if current_user.role == 'administrator' %}<a href="{{ url_for('payroll_list') }}">Obračuni</a><a href="{{ url_for('activity_types') }}">Tipovi aktivnosti</a>{% endif %}
+        <span class="nav-user">{{ current_user.first_name }} · {{ {'clan':'Član','menadzer':'Menadžer','administrator':'Administrator'}[current_user.role] }}</span>
+        <form method="post" action="{{ url_for('logout') }}"><button class="link-button">Odjava</button></form>
+      {% else %}<a href="{{ url_for('login') }}">Prijava</a><a class="nav-cta" href="{{ url_for('register') }}">Napravi nalog <span>↗</span></a>{% endif %}
+    </nav>
+  </header>
+  <main class="page-shell">
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<section class="flash-list" aria-live="polite">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</section>{% endif %}{% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer"><span>Klub Komunikacije</span><span>Prostor za ideje, sadržaj i zajednički rad.</span></footer>
+</body>
+</html>
