@@ -1,2 +1,19 @@
-{% extends 'base.html' %}
-{% block content %}<h1>Klub Komunikacije</h1><p>Radni prostor kluba.</p>{% endblock %}
+{% extends 'base.html' %}{% block title %}Dobro došli{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy"><span class="eyebrow"><span class="eyebrow-dot"></span> DIGITALNI TIM · JEDNO MESTO</span>
+    <h1>Dobre ideje zaslužuju <span>dobar plan.</span></h1>
+    <p class="hero-lead">Pripremite objavu, pošaljite je na pregled i pratite svoj doprinos timu. Sve na jednom mestu, bez izgubljenih poruka i nejasnih dogovora.</p>
+    <div class="hero-actions"><a class="button primary" href="{{ url_for('register') }}">Pridruži se timu <span>↗</span></a><a class="button quiet" href="{{ url_for('login') }}">Već imam nalog</a></div>
+    <div class="hero-note"><span class="avatar-stack"><i>A</i><i>M</i><i>+</i></span><span>Članovi i menadžeri, u istom ritmu.</span></div>
+  </div>
+  <div class="hero-visual">
+    <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
+    <div class="floating-chip chip-top"><span class="chip-icon mint">✦</span><span><small>STATUS OBJAVE</small><b>Spremna za pregled</b></span><i class="chip-pulse"></i></div>
+    <div class="preview-card"><div class="preview-head"><span class="preview-avatar">m</span><span><b>moj.tim</b><small>Instagram · danas</small></span><span class="more">•••</span></div><div class="preview-art"><div class="art-sun"></div><span class="art-kicker">MALE IDEJE,<br>VELIKI POMACI.</span><span class="art-mark">01 / 04</span></div><div class="preview-caption"><b>Nova nedelja. Nova energija.</b><span>Predlog kampanje za zajednicu našeg kluba.</span></div><div class="preview-foot"><span>♡ &nbsp; 128</span><span>↗ &nbsp; 24</span><span>◉ &nbsp; 16</span></div></div>
+    <div class="floating-chip chip-bottom"><span class="chip-icon peach">↗</span><span><small>VAŠ DOPRINOS</small><b>Pregledan i evidentiran</b></span><span class="tiny-check">✓</span></div>
+    <span class="visual-spark spark-one">✳</span><span class="visual-spark spark-two">✳</span>
+  </div>
+</section>
+<section class="value-row"><div><span class="value-icon">01</span><span><b>Od ideje do objave</b><small>Jasan tok slanja i pregleda sadržaja.</small></span></div><div><span class="value-icon">02</span><span><b>Dogovor bez šuma</b><small>Komentar i odluka ostaju uz objavu.</small></span></div><div><span class="value-icon">03</span><span><b>Rad koji se vidi</b><small>Potvrđene aktivnosti čine osnovu obračuna.</small></span></div></section>
+{% endblock %}

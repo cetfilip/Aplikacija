@@ -2,4 +2,5 @@
 <html lang="sr-Latn"><head><meta charset="utf-8"><title>Klub Komunikacije</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
 <body><header><a href="{{ url_for('index') }}">Klub Komunikacije</a>
-</header><main class="page-shell">{% block content %}{% endblock %}</main></body></html>
+{% if current_user %}<form method="post" action="{{ url_for('logout') }}"><button>Odjava</button></form>
+{% else %}<a href="{{ url_for('login') }}">Prijava</a> <a href="{{ url_for('register') }}">Registracija</a>{% endif %}</header><main class="page-shell">{% block content %}{% endblock %}</main></body></html>
