@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Izmena objave' if post else 'Nova objava' }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <a class="back-link" href="{{ url_for('index') }}">← Nazad na pregled</a>
+    <span class="eyebrow"><span class="eyebrow-dot"></span> TOK SADRŽAJA</span>
+    <h1>{{ 'Doterajte svoju ideju.' if post else 'Svaka dobra priča počinje idejom.' }}</h1>
+    <p>{{ 'Unesite izmene i pošaljite objavu ponovo na pregled.' if post else 'Pripremite sadržaj i izaberite mrežu za koju je namenjen.' }}</p>
+  </div>
+</section>
+<form class="form-card wide-form" method="post" enctype="multipart/form-data">
+  <div class="form-grid">
+    <label class="span-two">Naslov objave
+      <input name="title" maxlength="200" required value="{{ request.form.get('title', post.title if post else '') }}" placeholder="Npr. Nova energija u našem timu">
+    </label>
+    <label>Društvena mreža
+      <select name="network" required>
+        {% for value, label in [('instagram','Instagram'),('facebook','Facebook'),('x','X'),('linkedin','LinkedIn'),('tiktok','TikTok')] %}
+        <option value="{{ value }}" {% if request.form.get('network', post.network if post else '') == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="span-two">Tekst objave
+      <textarea name="text" rows="8" required placeholder="Napišite tekst koji želite da podelite...">{{ request.form.get('text', post.text if post else '') }}</textarea>
+    </label>
+    <label class="span-two">Medijski prilozi
+      <input type="file" name="media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple>
+      <small>JPEG, PNG, WebP, MP4 ili WebM. Najviše 5 priloga, do 25 MB po fajlu i 64 MB po slanju.</small>
+    </label>
+  </div>
+  {% if post and post.media %}
+  <div class="media-edit-list">
+    <span class="eyebrow">POSTOJEĆI PRILOZI</span>
+    {% for item in post.media %}
+    <label class="media-remove"><input type="checkbox" name="remove_media" value="{{ item.id }}"> Ukloni {{ item.original_name }}</label>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="form-actions">
+    <a class="button quiet" href="{{ url_for('index') }}">Odustani</a>
+    <button class="button primary">Pošalji na pregled <span>↗</span></button>
+  </div>
+</form>
+{% endblock %}

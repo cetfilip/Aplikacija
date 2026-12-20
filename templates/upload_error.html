@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Prilozi su preveliki{% endblock %}
+{% block content %}
+<section class="page-heading"><div>
+  <span class="eyebrow">MEDIJSKI PRILOZI</span>
+  <h1>Slanje je preveliko.</h1>
+  <p>Ukupna veličina jednog slanja može biti najviše 64 MB. Smanjite priloge i pokušajte ponovo.</p>
+  <a class="button outline" href="{{ url_for('index') }}">Nazad na pregled</a>
+</div></section>
+{% endblock %}

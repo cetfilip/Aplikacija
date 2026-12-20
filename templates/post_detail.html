@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <a class="back-link" href="{{ url_for('manager_posts') if reviewing else url_for('index') }}">← Nazad</a>
+    <span class="eyebrow"><span class="eyebrow-dot"></span> OBJAVA · {{ post.network }}</span>
+    <h1>{{ post.title }}</h1>
+    <p>Autor: {{ post.member.full_name }} · {{ post.created_at.strftime('%d.%m.%Y u %H:%M') }}</p>
+  </div>
+  <span class="status status-{{ post.status }}">{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Odobrena','odbijena':'Odbijena','objavljena':'Objavljena'}[post.status] }}</span>
+</section>
+<article class="content-card">
+  <span class="eyebrow">SADRŽAJ OBJAVE</span>
+  <p class="post-copy">{{ post.text }}</p>
+  {% if post.media %}
+  <div class="media-gallery">
+    {% for item in post.media %}
+    <figure class="media-item">
+      {% if item.mime_type.startswith('image/') %}
+      <img src="{{ url_for('post_media', media_id=item.id) }}" alt="{{ item.original_name }}" loading="lazy">
+      {% else %}
+      <video controls preload="metadata" src="{{ url_for('post_media', media_id=item.id) }}"></video>
+      {% endif %}
+      <figcaption>{{ item.original_name }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if post.comment %}
+  <div class="manager-note"><span class="eyebrow">KOMENTAR MENADŽERA</span><p>{{ post.comment }}</p>{% if post.manager %}<small>{{ post.manager.full_name }}</small>{% endif %}</div>
+  {% endif %}
+</article>
+{% if reviewing and post.status in ['poslata','na_doradi'] %}
+<form class="form-card wide-form review-form" method="post">
+  <span class="eyebrow">PREGLED MENADŽERA</span><h2>Koji je sledeći korak?</h2>
+  <label>Komentar ili smernice<textarea name="comment" rows="3" placeholder="Obavezno za doradu ili odbijanje">{{ post.comment or '' }}</textarea></label>
+  <div class="button-row">
+    <button class="button primary" name="decision" value="odobrena">Odobri objavu</button>
+    <button class="button outline" name="decision" value="na_doradi">Vrati na doradu</button>
+    <button class="button danger-outline" name="decision" value="odbijena">Odbij objavu</button>
+  </div>
+</form>
+{% elif current_user.role == 'clan' and post.member_id == current_user.id %}
+<div class="button-row page-actions">
+  {% if post.status in ['nacrt','na_doradi'] %}
+  <a class="button primary" href="{{ url_for('edit_post', post_id=post.id) }}">Izmeni i ponovo pošalji</a>
+  {% endif %}
+  {% if post.status == 'odobrena' %}
+  <form method="post" action="{{ url_for('mark_published', post_id=post.id) }}"><button class="button primary">Označi kao objavljenu</button></form>
+  {% endif %}
+  {% if post.status in ['nacrt','na_doradi','odbijena'] %}
+  <form method="post" action="{{ url_for('delete_post', post_id=post.id) }}" onsubmit="return confirm('Obrisati ovu objavu?')"><button class="button danger-outline">Obriši objavu</button></form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

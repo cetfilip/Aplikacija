@@ -98,6 +98,58 @@ def create_app(test_config=None):
     media_dir = Path(app.instance_path) / "media"
     db.init_app(app)
 
+    # Prikazuje poruku kada slanje premaši dozvoljenu veličinu.
+    @app.errorhandler(413)
+    def upload_too_large(error):
+        return render_template("upload_error.html"), 413
+
+
+    # Uklanja datoteke priloga sa diska.
+    def remove_files(names):
+        # Prolazi kroz zapise i obrađuje svaki izabrani element.
+        for name in names:
+            # Izvršava obradu uz hvatanje grešaka.
+            try:
+                (media_dir / name).unlink(missing_ok=True)
+            # Obrađuje grešku i sprečava prekid aplikacije.
+            except OSError:
+                app.logger.exception("Nije moguće ukloniti medij %s", name)
+
+
+    # Čuva objavu i priloge i uklanja datoteke ako čuvanje ne uspe.
+    def save_post(post, uploads, removed_media=()):
+        """Commit post and media metadata together; clean files on failure."""
+        written = []
+        removed_names = [item.storage_name for item in removed_media]
+        # Izvršava obradu uz hvatanje grešaka.
+        try:
+            db.session.add(post)
+            db.session.flush()
+            # Priprema folder kada postoje novi prilozi.
+            if uploads:
+                media_dir.mkdir(parents=True, exist_ok=True)
+            # Prolazi kroz zapise i obrađuje svaki izabrani element.
+            for file, name, extension, mime, size in uploads:
+                stored = f"{uuid4().hex}.{extension}"
+                written.append(stored)
+                file.save(str(media_dir / stored))
+                db.session.add(PostMedia(post_id=post.id, storage_name=stored,
+                                         original_name=name, mime_type=mime, size_bytes=size))
+            # Prolazi kroz zapise i obrađuje svaki izabrani element.
+            for item in removed_media:
+                db.session.delete(item)
+            db.session.commit()
+        # Obrađuje grešku i sprečava prekid aplikacije.
+        except (OSError, SQLAlchemyError):
+            db.session.rollback()
+            remove_files(written)
+            app.logger.exception("Čuvanje objave nije uspelo")
+            flash("Objava nije sačuvana. Pokušajte ponovo.", "error")
+            return False
+        remove_files(removed_names)
+        return True
+
+
     # Dostavlja prijavljenog korisnika i današnji datum šablonima.
     @app.context_processor
     def inject_user():
@@ -230,6 +282,190 @@ def create_app(test_config=None):
                     db.session.rollback()
                     flash("Imejl ili korisničko ime već postoji.", "error")
         return render_template("register.html")
+
+
+    # Prima novu objavu i njene priloge.
+    @app.route("/objave/nova", methods=["GET", "POST"])
+    @roles_required("clan")
+    def new_post():
+        # Obrađuje podatke poslate kroz formu.
+        if request.method == "POST":
+            title = request.form.get("title", "").strip()
+            text = request.form.get("text", "").strip()
+            network = request.form.get("network", "")
+            # Proverava naslov, tekst i izabranu društvenu mrežu.
+            if not title or len(title) > 200 or not text or network not in NETWORKS:
+                flash("Unesite naslov (do 200 znakova), tekst i ispravnu društvenu mrežu.", "error")
+            # Nastavlja obradu prema ishodu prethodnog bloka.
+            else:
+                # Izvršava obradu uz hvatanje grešaka.
+                try:
+                    uploads = inspect_uploads()
+                    # Proverava ograničenje broja medijskih priloga.
+                    if len(uploads) > MAX_MEDIA_COUNT:
+                        raise ValueError("Objava može imati najviše 5 medijskih priloga.")
+                # Obrađuje grešku i sprečava prekid aplikacije.
+                except ValueError as error:
+                    flash(str(error), "error")
+                # Nastavlja obradu prema ishodu prethodnog bloka.
+                else:
+                    post = Post(member_id=session["user_id"], title=title, text=text, network=network, status="poslata")
+                    # Preusmerava korisnika nakon uspešnog čuvanja objave.
+                    if save_post(post, uploads):
+                        flash("Objava je poslata menadžeru na pregled.", "success")
+                        return redirect(url_for("index"))
+        return render_template("post_form.html", post=None)
+
+
+    # Omogućava autoru da doradi vraćenu objavu.
+    @app.route("/objave/<post_id>/izmena", methods=["GET", "POST"])
+    @roles_required("clan")
+    def edit_post(post_id):
+        post = db.get_or_404(Post, post_id)
+        # Proverava da li objava čeka odluku.
+        if post.member_id != session["user_id"] or post.status not in {"nacrt", "na_doradi"}:
+            abort(403)
+        # Obrađuje podatke poslate kroz formu.
+        if request.method == "POST":
+            title = request.form.get("title", "").strip()
+            text = request.form.get("text", "").strip()
+            network = request.form.get("network", "")
+            # Proverava naslov, tekst i izabranu društvenu mrežu.
+            if not title or len(title) > 200 or not text or network not in NETWORKS:
+                flash("Proverite naslov, tekst i izabranu društvenu mrežu.", "error")
+            # Nastavlja obradu prema ishodu prethodnog bloka.
+            else:
+                # Izvršava obradu uz hvatanje grešaka.
+                try:
+                    uploads = inspect_uploads()
+                    remove_ids = set(request.form.getlist("remove_media"))
+                    removed = [item for item in post.media if item.id in remove_ids]
+                    # Proverava da izabrani prilozi pripadaju objavi.
+                    if len(removed) != len(remove_ids):
+                        raise ValueError("Izabran je nevažeći medijski prilog.")
+                    # Proverava ograničenje broja medijskih priloga.
+                    if len(post.media) - len(removed) + len(uploads) > MAX_MEDIA_COUNT:
+                        raise ValueError("Objava može imati najviše 5 medijskih priloga.")
+                # Obrađuje grešku i sprečava prekid aplikacije.
+                except (ValueError, TypeError) as error:
+                    message = str(error)
+                    # Zamenjuje tehničku grešku razumljivom porukom.
+                    if "invalid literal" in message or not message:
+                        message = "Proverite medijske priloge."
+                    flash(message, "error")
+                # Nastavlja obradu prema ishodu prethodnog bloka.
+                else:
+                    post.title, post.text, post.network = title, text, network
+                    post.status, post.comment = "poslata", None
+                    # Preusmerava korisnika nakon uspešnog čuvanja objave.
+                    if save_post(post, uploads, removed):
+                        flash("Izmenjena objava je ponovo poslata na pregled.", "success")
+                        return redirect(url_for("index"))
+        return render_template("post_form.html", post=post)
+
+
+    # Briše dozvoljenu objavu i njene priloge.
+    @app.post("/objave/<post_id>/obrisi")
+    @roles_required("clan")
+    def delete_post(post_id):
+        post = db.get_or_404(Post, post_id)
+        # Proverava da li objava čeka odluku.
+        if post.member_id != session["user_id"] or post.status not in {"nacrt", "na_doradi", "odbijena"}:
+            abort(403)
+        # Proverava da objava nema povezane aktivnosti pre brisanja.
+        if Activity.query.filter_by(post_id=post.id).first():
+            flash("Objava povezana sa evidencijom rada ne može da se obriše.", "error")
+        # Nastavlja obradu prema ishodu prethodnog bloka.
+        else:
+            names = [item.storage_name for item in post.media]
+            db.session.delete(post)
+            db.session.commit()
+            remove_files(names)
+            flash("Objava je obrisana.", "success")
+        return redirect(url_for("index"))
+
+
+    # Beleži da je autor objavio odobrenu objavu.
+    @app.post("/objave/<post_id>/objavljena")
+    @roles_required("clan")
+    def mark_published(post_id):
+        post = db.get_or_404(Post, post_id)
+        # Proverava vlasništvo nad objavom.
+        if post.member_id != session["user_id"] or post.status != "odobrena":
+            abort(403)
+        post.status = "objavljena"
+        db.session.commit()
+        flash("Objava je označena kao objavljena na mreži.", "success")
+        return redirect(url_for("view_post", post_id=post.id))
+
+
+    # Prikazuje prilog korisniku sa pravom pristupa.
+    @app.get("/mediji/<media_id>")
+    @roles_required("clan", "menadzer", "administrator")
+    def post_media(media_id):
+        item = db.get_or_404(PostMedia, media_id)
+        user = signed_in_user()
+        # Sprečava člana da pristupi tuđoj objavi ili prilogu.
+        if user.role == "clan" and item.post.member_id != user.id:
+            abort(403)
+        response = send_from_directory(media_dir, item.storage_name, mimetype=item.mime_type, conditional=True)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+
+    # Prikazuje objavu nakon provere pristupa.
+    @app.get("/objave/<post_id>")
+    @login_required
+    def view_post(post_id):
+        post = db.get_or_404(Post, post_id)
+        user = signed_in_user()
+        # Preusmerava korisnika ako nalog nije dostupan.
+        if not user:
+            return redirect(url_for("login"))
+        # Sprečava člana da pristupi tuđoj objavi ili prilogu.
+        if user.role == "clan" and post.member_id != user.id:
+            abort(403)
+        return render_template("post_detail.html", post=post)
+
+
+    # Prikazuje i filtrira objave za pregled.
+    @app.get("/menadzer/objave")
+    @roles_required("menadzer", "administrator")
+    def manager_posts():
+        status = request.args.get("status", "").strip()
+        query = Post.query
+        # Primenuje filter samo za poznat status.
+        if status in POST_STATUSES:
+            query = query.filter_by(status=status)
+        return render_template("manager_posts.html", posts=query.order_by(Post.created_at.desc()).all(), selected_status=status, statuses=sorted(POST_STATUSES))
+
+
+    # Čuva odluku menadžera o objavi.
+    @app.route("/menadzer/objave/<post_id>", methods=["GET", "POST"])
+    @roles_required("menadzer", "administrator")
+    def review_post(post_id):
+        post = db.get_or_404(Post, post_id)
+        # Obrađuje podatke poslate kroz formu.
+        if request.method == "POST":
+            decision = request.form.get("decision", "")
+            comment = request.form.get("comment", "").strip()
+            # Proverava da li objava čeka odluku.
+            if post.status not in {"poslata", "na_doradi"}:
+                flash("Ova objava trenutno ne čeka odluku.", "error")
+            # Proverava da li je izabrana dozvoljena odluka.
+            elif decision not in {"odobrena", "na_doradi", "odbijena"}:
+                flash("Izaberite važeću odluku.", "error")
+            # Zahteva komentar pri vraćanju ili odbijanju objave.
+            elif decision in {"na_doradi", "odbijena"} and not comment:
+                flash("Za doradu ili odbijanje unesite komentar.", "error")
+            # Nastavlja obradu prema ishodu prethodnog bloka.
+            else:
+                post.status, post.comment, post.manager_id = decision, comment or None, session["user_id"]
+                db.session.commit()
+                flash("Odluka je sačuvana.", "success")
+                return redirect(url_for("manager_posts"))
+        return render_template("post_detail.html", post=post, reviewing=True)
 
 
     # Pravi tabele koje nedostaju u bazi.

@@ -1,2 +1,2 @@
 {% extends 'base.html' %}
-{% block content %}<h1>Pregled</h1><p>Dobro došli, {{ current_user.first_name }}.</p>{% endblock %}
+{% block content %}<h1>Pregled</h1><p>Dobro došli, {{ current_user.first_name }}.</p>{% if current_user.role == 'clan' %}<a href="{{ url_for('new_post') }}">Nova objava</a>{% else %}<a href="{{ url_for('manager_posts') }}">Pregled objava</a>{% endif %}{% endblock %}
