@@ -8,7 +8,7 @@
     <h1>{{ post.title }}</h1>
     <p>Autor: {{ post.member.full_name }} · {{ post.created_at.strftime('%d.%m.%Y u %H:%M') }}</p>
   </div>
-  <span class="status status-{{ post.status }}">{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Odobrena','odbijena':'Odbijena','objavljena':'Objavljena'}[post.status] }}</span>
+  <span class="status status-{{ post.status }}">{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Prihvaćena','odbijena':'Odbijena'}[post.status] }}</span>
 </section>
 <article class="content-card">
   <span class="eyebrow">SADRŽAJ OBJAVE</span>
@@ -31,10 +31,12 @@
   <div class="manager-note"><span class="eyebrow">KOMENTAR MENADŽERA</span><p>{{ post.comment }}</p>{% if post.manager %}<small>{{ post.manager.full_name }}</small>{% endif %}</div>
   {% endif %}
 </article>
-{% if reviewing and post.status in ['poslata','na_doradi'] %}
+{% if reviewing and post.status == 'poslata' %}
 <form class="form-card wide-form review-form" method="post">
   <span class="eyebrow">PREGLED MENADŽERA</span><h2>Koji je sledeći korak?</h2>
   <label>Komentar ili smernice<textarea name="comment" rows="3" placeholder="Obavezno za doradu ili odbijanje">{{ post.comment or '' }}</textarea></label>
+  {# Vrsta rada se određuje automatski iz priloga. #}
+  <p>Prihvatanjem se evidentira jedna naknada prema prilozima. Video ima prednost ako objava sadrži i slike.</p>
   <div class="button-row">
     <button class="button primary" name="decision" value="odobrena">Odobri objavu</button>
     <button class="button outline" name="decision" value="na_doradi">Vrati na doradu</button>
@@ -45,9 +47,6 @@
 <div class="button-row page-actions">
   {% if post.status in ['nacrt','na_doradi'] %}
   <a class="button primary" href="{{ url_for('edit_post', post_id=post.id) }}">Izmeni i ponovo pošalji</a>
-  {% endif %}
-  {% if post.status == 'odobrena' %}
-  <form method="post" action="{{ url_for('mark_published', post_id=post.id) }}"><button class="button primary">Označi kao objavljenu</button></form>
   {% endif %}
   {% if post.status in ['nacrt','na_doradi','odbijena'] %}
   <form method="post" action="{{ url_for('delete_post', post_id=post.id) }}" onsubmit="return confirm('Obrisati ovu objavu?')"><button class="button danger-outline">Obriši objavu</button></form>

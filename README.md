@@ -4,11 +4,11 @@ Flask veb-aplikacija za slanje i pregled objava na društvenim mrežama, evidenc
 
 ## Šta aplikacija radi
 
-- Član pravi nalog, sastavlja objavu, dodaje medijske priloge i šalje je menadžeru. Ako dobije zahtev za doradu, može izmeniti objavu, ukloniti ili dodati priloge i ponovo je poslati. Nacrt, vraćena ili odbijena objava može se obrisati dok nije povezana sa radnom aktivnošću.
+- Član pravi nalog, sastavlja objavu, dodaje medijske priloge i šalje je menadžeru. Ako dobije zahtev za doradu, može izmeniti objavu, ukloniti ili dodati priloge i ponovo je poslati. Nacrt, vraćena ili odbijena objava može se obrisati.
 - Menadžer pregleda sadržaj, odobrava ga, vraća na doradu uz komentar ili odbija uz komentar. Pregled može da filtrira po statusu.
-- Član može ručno označiti odobrenu objavu kao objavljenu. Zatim evidentira aktivnost, po želji vezujući je za svoju objavljenu objavu. Menadžer potvrđuje ili odbija rad.
-- Administrator pravi mesečni obračun od potvrđenih aktivnosti izabranog člana i meseca koje još nisu obračunate. Python sabira naknade stavki pomoću `Decimal` vrednosti.
-- Administrator dodaje tipove aktivnosti i datume važenja naknada. Istorijska cena se ne prepravlja; promena cene se evidentira novim zapisom.
+- Svaka objava ima opis i najmanje jednu sliku ili video. Prihvatanjem se automatski evidentira jedna aktivnost prema prilozima. Ako postoje i slika i video, koristi se video naknada. Datum aktivnosti je datum prihvatanja. Objava poslata na doradu ili odbijena objava ne stvara naknadu.
+- Administrator pravi mesečni obračun od evidentiranih aktivnosti izabranog člana i meseca koje još nisu obračunate. Python sabira naknade stavki pomoću `Decimal` vrednosti.
+- Administrator dodaje cene za slikovnu i video objavu sa datumom važenja. Pri prihvatanju se bira tada važeća cena. Broj priloga ne menja naknadu. Ranije aktivnosti zadržavaju svoju cenu. Objavljivanje na mreži nema posebnu naknadu.
 
 ## Poslovni procesi i ER model
 
@@ -18,40 +18,39 @@ Izabrani obim obuhvata glavne procese iz dostavljenih dijagrama:
 |---|---|---|
 | Proces 1 - kreiranje i slanje objave | Forma za članove, medijski prilozi, status slanja, pregled i brisanje dozvoljenih objava | `korisnik`, `objava`, `medij_objave` |
 | Proces 2 - pregled pristiglih objava | Lista i filter, odluka menadžera, komentar i zahtev za doradu | `objava`, `korisnik` |
-| Proces 3 - evidencija rada i naknada | Unos aktivnosti, potvrda, kreiranje obračuna i izračun zbira iz stavki | `aktivnost`, `tip_aktivnosti`, `obracun`, `stavka_obracuna` |
+| Proces 3 - evidencija rada i naknada | Automatska evidencija prihvaćenih objava, kreiranje obračuna i izračun zbira iz stavki | `aktivnost`, `tip_aktivnosti`, `obracun`, `stavka_obracuna` |
 | Proces 4 - nalozi i uloge | Registracija člana, prijava i ograničavanje funkcija prema ulozi | `korisnik` |
 
 ER model je primenjen kroz potrebne entitete i veze. Primarni i strani ključevi koriste `VARCHAR(32)`. Aplikacija generiše identifikatore pomoću UUID vrednosti. Nazivi kolona u MySQL bazi su na srpskom, bez dijakritika. Strani ključevi štite povezane podatke. Zadržani su cenovnik aktivnosti i istorija važenja cena. Python računa ukupnu naknadu iz cena povezanih aktivnosti pri prikazu obračuna. Jedinstveno ograničenje sprečava dupli obračun člana za isti mesec, a primarni ključ stavke sprečava isplatu aktivnosti više puta.
 
 Slike i video datoteke čuvaju se u `instance/media/`, a MySQL sadrži samo podatke o prilogu i vezu sa objavom. Dozvoljeni su JPEG, PNG, WebP, MP4 i WebM: do 5 priloga, 25 MB po fajlu i 64 MB po slanju. Prilozi su dostupni prijavljenom autoru, menadžeru i administratoru.
 
-Direktno objavljivanje preko API-ja društvenih mreža, automatska obaveštenja i administratorski ekran za promenu uloga nisu deo ove verzije. Član se može registrovati, a početni menadžer i administrator dodaju se probnim podacima.
+Tok se završava prihvatanjem sadržaja spremnog za objavu. Stvarno objavljivanje na društvenim mrežama se ne evidentira i nema posebnu naknadu. Direktno objavljivanje preko API-ja, automatska obaveštenja i administratorski ekran za promenu uloga nisu deo ove verzije. Član se može registrovati, a početni menadžer i administrator dodaju se probnim podacima.
 
 ## Tehnologije
 
 - Python i Flask: server, forme, pristup po ulogama i poslovna pravila.
 - SQLAlchemy i Flask-SQLAlchemy: relacioni modeli, strane veze i upiti.
 - Jinja2 i HTML: prikaz podataka i forme.
-- MySQL 8.0.16+: baza `objave_db`, dostupna i iz phpMyAdmin-a. `objave.sql` sadrži šemu i zaštitu istorijskih cena i obračuna.
+- MySQL 8.0.16+ ili MariaDB 10.4+: baza `klub_komunikacije`, dostupna i iz phpMyAdmin-a. `objave.sql` sadrži šemu i zaštitu istorijskih cena i obračuna.
 - PyMySQL: veza Flask aplikacije sa MySQL serverom.
 
 ## Pokretanje na Windows-u
 
 Potrebni su Python 3.10 ili noviji i MySQL server. Ako koristite XAMPP, pokrenite MySQL i Apache, pa otvorite `http://localhost/phpmyadmin`.
 
-1. U phpMyAdmin-u uvezite `objave.sql` preko kartice **Import**. Skripta pravi bazu `objave_db` i tabele. Koristite praznu bazu; postojeću bazu prvo sačuvajte. Ako želite da zadržite drugu bazu, promenite naziv u redovima `CREATE DATABASE` i `USE` u kopiji skripte, pa postavite `MYSQL_DATABASE` na taj naziv.
-2. Aplikacija očekuje bazu napravljenu u MySQL-u pomoću skripte `objave.sql`.
-3. Aplikacija podrazumevano koristi host `127.0.0.1`, port `3306`, korisnika `root`, praznu lozinku i bazu `objave_db`. Ako se vaši podaci razlikuju, podesite ih u PowerShell terminalu pre pokretanja:
+1. U phpMyAdmin-u uvezite `objave.sql` preko kartice **Import**. Skripta pravi bazu `klub_komunikacije`, tabele i okidače. Koristite novu, praznu bazu. Za postojeću bazu prvo napravite rezervnu kopiju. Ako želite drugi naziv, promenite ga u redovima `CREATE DATABASE` i `USE` u kopiji skripte, pa postavite `MYSQL_DATABASE` na taj naziv.
+2. Aplikacija podrazumevano koristi host `127.0.0.1`, port `3306`, korisnika `root`, praznu lozinku i bazu `klub_komunikacije`. Ako se vaši podaci razlikuju, podesite ih u PowerShell terminalu pre pokretanja:
 
 ```powershell
 $env:MYSQL_HOST = "127.0.0.1"
 $env:MYSQL_PORT = "3306"
 $env:MYSQL_USER = "root"
 $env:MYSQL_PASSWORD = "vas_izmenjeni_izraz"
-$env:MYSQL_DATABASE = "objave_db"
+$env:MYSQL_DATABASE = "klub_komunikacije"
 ```
 
-Promenljiva `DATABASE_URL`, ako je postavljena, ima prednost nad ovim vrednostima. Podržan je MySQL URL oblika `mysql+pymysql://korisnik:lozinka@localhost/objave_db?charset=utf8mb4`.
+Promenljiva `DATABASE_URL`, ako je postavljena, ima prednost nad ovim vrednostima. Podržan je MySQL URL oblika `mysql+pymysql://korisnik:lozinka@localhost/klub_komunikacije?charset=utf8mb4`.
 
 Iz foldera projekta:
 
@@ -63,7 +62,7 @@ flask --app app seed-demo
 flask --app app run --debug
 ```
 
-Otvorite `http://127.0.0.1:5000`. `seed-demo` dodaje probnog člana, menadžera, administratora i tipove aktivnosti. Komanda namerno ne menja bazu koja već ima korisnike. U phpMyAdmin-u izaberite `objave_db` da vidite tabele i nove zapise.
+Otvorite `http://127.0.0.1:5000`. `seed-demo` dodaje probnog člana, menadžera, administratora i početnu naknadu. Komanda namerno ne menja bazu koja već ima korisnike. U phpMyAdmin-u izaberite `klub_komunikacije` da vidite tabele i nove zapise.
 
 Probni nalozi:
 
@@ -80,6 +79,8 @@ Za rad van lokalnog razvoja podesite `SECRET_KEY` i korisnika baze sa potrebnim 
 ## Provere
 
 Pregled slučajeva za ručnu proveru i polje za stvarne rezultate nalazi se u [PROVERE.md](PROVERE.md). Rezultati koji nisu ručno provereni označeni su kao „nije provereno”; ne treba ih predstavljati kao uspešno proverene.
+
+Automatske provere toka pokrenite komandom `python -m unittest discover -s tests -v`. Koriste privremenu SQLite bazu i ne menjaju MySQL podatke. MySQL šemu i okidače proverite u MySQL-u.
 
 ## Git, podela rada i AI
 

@@ -1,1 +1,41 @@
-{% extends 'base.html' %}{% block title %}Pregled objava{% endblock %}{% block content %}<section class="page-heading"><div><span class="eyebrow"><span class="eyebrow-dot"></span> TIMSKI TOK</span><h1>Pregled objava.</h1><p>Pročitajte, odlučite i ostavite smernice uz svaku objavu.</p></div></section><form class="filter-bar" method="get"><label>Prikaži status<select name="status"><option value="">Svi statusi</option>{% for status in statuses %}<option value="{{ status }}" {% if selected_status == status %}selected{% endif %}>{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Odobrena','odbijena':'Odbijena','objavljena':'Objavljena'}[status] }}</option>{% endfor %}</select></label><button class="button outline">Primeni filter</button></form><section class="panel">{% if posts %}<div class="table-wrap"><table><thead><tr><th>OBJAVA</th><th>AUTOR</th><th>MREŽA</th><th>STATUS</th><th>DATUM</th><th></th></tr></thead><tbody>{% for post in posts %}<tr><td><a class="row-title" href="{{ url_for('review_post', post_id=post.id) }}">{{ post.title }}</a></td><td>{{ post.member.full_name }}</td><td><span class="network-tag">{{ post.network }}</span></td><td><span class="status status-{{ post.status }}">{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Odobrena','odbijena':'Odbijena','objavljena':'Objavljena'}[post.status] }}</span></td><td>{{ post.created_at.strftime('%d.%m.%Y') }}</td><td><a class="arrow-link" href="{{ url_for('review_post', post_id=post.id) }}">→</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><span class="empty-icon">✳</span><b>Nema objava za izabrani pregled.</b><span>Promenite filter ili sačekajte nove objave.</span></div>{% endif %}</section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Pregled objava{% endblock %}
+{% block content %}
+{# Prikazuje pregled za odluke menadžera. #}
+<section class="page-heading">
+  <div><span class="eyebrow">TIMSKI TOK</span><h1>Pregled objava</h1>
+    <p>Otvorite objavu koja čeka pregled i donesite odluku.</p>
+  </div>
+</section>
+{# Filtrira objave prema statusu. #}
+<form class="filter-bar" method="get">
+  <label>Prikaži status
+    <select name="status">
+      <option value="">Svi statusi</option>
+      {% for status in statuses %}
+      <option value="{{ status }}" {% if selected_status == status %}selected{% endif %}>{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Prihvaćena','odbijena':'Odbijena'}[status] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="button outline">Primeni filter</button>
+</form>
+{# Prikazuje objave i veze ka detaljima. #}
+<section class="panel">
+  {% if posts %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>OBJAVA</th><th>AUTOR</th><th>MREŽA</th><th>STATUS</th><th>DATUM</th></tr></thead>
+    <tbody>
+      {% for post in posts %}
+      <tr>
+        <td><a class="row-title" href="{{ url_for('review_post', post_id=post.id) }}">{{ post.title }}</a></td>
+        <td>{{ post.member.full_name }}</td>
+        <td>{{ post.network }}</td>
+        <td><span class="status status-{{ post.status }}">{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Prihvaćena','odbijena':'Odbijena'}[post.status] }}</span></td>
+        <td>{{ post.created_at.strftime('%d.%m.%Y') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty-inline">Nema objava za izabrani pregled.</div>{% endif %}
+</section>
+{% endblock %}

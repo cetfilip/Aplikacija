@@ -66,7 +66,7 @@ class Post(db.Model):
 
     __table_args__ = (
         CheckConstraint("mreza IN ('facebook','instagram','x','linkedin','tiktok')", name="ck_mreza"),
-        CheckConstraint("status IN ('nacrt','poslata','na_doradi','odobrena','odbijena','objavljena')", name="ck_status_objave"),
+        CheckConstraint("status IN ('nacrt','poslata','na_doradi','odobrena','odbijena')", name="ck_status_objave"),
     )
 
 
@@ -98,22 +98,17 @@ class ActivityType(db.Model):
     )
 
 
-# Evidentira rad člana i njegov status.
+# Evidentira jednu vrstu rada na prihvaćenoj objavi.
 class Activity(db.Model):
     __tablename__ = "aktivnost"
 
     id = primarni_kljuc("id_aktivnosti")
-    member_id = strani_kljuc("id_clana", "korisnik.id_korisnika", index=True)
     type_id = strani_kljuc("id_tipa", "tip_aktivnosti.id_tipa")
-    post_id = strani_kljuc("id_objave", "objava.id_objave", nullable=True)
+    post_id = strani_kljuc("id_objave", "objava.id_objave")
     activity_date = db.Column("datum", db.Date, nullable=False, index=True)
-    status = db.Column(db.String(20), nullable=False, default="na_cekanju", index=True)
-
-    member = db.relationship("User")
     activity_type = db.relationship("ActivityType")
     post = db.relationship("Post")
-
-    __table_args__ = (CheckConstraint("status IN ('na_cekanju','odobrena','odbijena')", name="ck_status_aktivnosti"),)
+    __table_args__ = (UniqueConstraint("id_objave", name="uq_aktivnost_objava"),)
 
 
 # Predstavlja mesečni obračun jednog člana.

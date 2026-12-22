@@ -1,6 +1,6 @@
 -- MySQL 8.0.16+. Uvoz u novu, praznu bazu.
-CREATE DATABASE IF NOT EXISTS baza_app CHARACTER SET utf8mb4;
-USE baza_app;
+CREATE DATABASE IF NOT EXISTS klub_komunikacije CHARACTER SET utf8mb4;
+USE klub_komunikacije;
 
 -- Čuva naloge i njihove uloge.
 CREATE TABLE korisnik (
@@ -31,7 +31,7 @@ CREATE TABLE objava (
   INDEX ix_objava_status (status),
   INDEX ix_objava_datum (datum_kreiranja),
   CONSTRAINT ck_mreza CHECK (mreza IN ('facebook','instagram','x','linkedin','tiktok')),
-  CONSTRAINT ck_status_objave CHECK (status IN ('nacrt','poslata','na_doradi','odobrena','odbijena','objavljena')),
+  CONSTRAINT ck_status_objave CHECK (status IN ('nacrt','poslata','na_doradi','odobrena','odbijena')),
   CONSTRAINT fk_objava_clan FOREIGN KEY (id_clana) REFERENCES korisnik(id_korisnika),
   CONSTRAINT fk_objava_menadzer FOREIGN KEY (id_menadzera) REFERENCES korisnik(id_korisnika)
 ) ENGINE=InnoDB;
@@ -58,19 +58,14 @@ CREATE TABLE tip_aktivnosti (
   CONSTRAINT ck_iznos CHECK (iznos >= 0)
 ) ENGINE=InnoDB;
 
--- Evidentira rad člana i status potvrde.
+-- Evidentira jednu vrstu rada po prihvaćenoj objavi.
 CREATE TABLE aktivnost (
   id_aktivnosti VARCHAR(32) PRIMARY KEY,
-  id_clana VARCHAR(32) NOT NULL,
   id_tipa VARCHAR(32) NOT NULL,
-  id_objave VARCHAR(32) NULL,
+  id_objave VARCHAR(32) NOT NULL,
   datum DATE NOT NULL,
-  status VARCHAR(20) NOT NULL DEFAULT 'na_cekanju',
-  INDEX ix_aktivnost_clan (id_clana),
+  UNIQUE KEY uq_aktivnost_objava (id_objave),
   INDEX ix_aktivnost_datum (datum),
-  INDEX ix_aktivnost_status (status),
-  CONSTRAINT ck_status_aktivnosti CHECK (status IN ('na_cekanju','odobrena','odbijena')),
-  CONSTRAINT fk_aktivnost_clan FOREIGN KEY (id_clana) REFERENCES korisnik(id_korisnika),
   CONSTRAINT fk_aktivnost_tip FOREIGN KEY (id_tipa) REFERENCES tip_aktivnosti(id_tipa),
   CONSTRAINT fk_aktivnost_objava FOREIGN KEY (id_objave) REFERENCES objava(id_objave)
 ) ENGINE=InnoDB;
@@ -100,7 +95,7 @@ DELIMITER $$
 -- Sprečava promenu istorijske cene.
 CREATE TRIGGER cena_pre_izmene BEFORE UPDATE ON tip_aktivnosti FOR EACH ROW
 BEGIN
-  IF NEW.iznos <> OLD.iznos THEN
+  IF NEW.iznos <> OLD.iznos OR NEW.naziv <> OLD.naziv OR NEW.vazi_od <> OLD.vazi_od THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Dodajte novu cenu sa datumom vazenja';
   END IF;
 END$$
@@ -109,9 +104,11 @@ END$$
 CREATE TRIGGER stavka_pre_unosa BEFORE INSERT ON stavka_obracuna FOR EACH ROW
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM obracun o JOIN aktivnost a ON a.id_clana = o.id_clana
+    SELECT 1 FROM obracun o
+      JOIN aktivnost a ON a.id_aktivnosti = NEW.id_aktivnosti
+      JOIN objava p ON p.id_objave = a.id_objave AND p.id_clana = o.id_clana
     WHERE o.id_obracuna = NEW.id_obracuna AND a.id_aktivnosti = NEW.id_aktivnosti
-      AND o.status = 'nacrt' AND a.status = 'odobrena'
+      AND o.status = 'nacrt' AND p.status = 'odobrena'
       AND YEAR(a.datum) = YEAR(o.mesec) AND MONTH(a.datum) = MONTH(o.mesec)
   ) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Aktivnost nije dozvoljena u obracunu';

@@ -1,149 +1,64 @@
 {% extends 'base.html' %}
 {% block title %}Pregled{% endblock %}
 {% block content %}
+{# Prikazuje početni pregled prijavljenog korisnika. #}
 <section class="page-heading">
-    <div>
-        <span class="eyebrow">
-            <span class="eyebrow-dot"></span> VAŠ RADNI PROSTOR</span>
-            <h1>Zdravo, {{ current_user.first_name }}.</h1>
-            <p>Pregledajte šta je u toku i nastavite sa svojim idejama.</p>
-        </div>
-        {% if current_user.role == 'clan' %}
-        <a class="button primary" href="{{ url_for('new_post') }}">Napiši objavu <span>↗</span>
-        </a>
-        {% endif %}
-    </section>
-<div class="stats-grid">
-    <div class="stat-card">
-        <span class="stat-icon lavender">◈</span>
-        <small>{% if current_user.role == 'clan' %}MOJE OBJAVE{% else %}UKUPNO OBJAVA{% endif %}</small>
-        <strong>{{ broj_objava }}</strong>
-        <span class="stat-foot">poslednjih 30 zapisa</span>
-    </div>
-    <div class="stat-card">
-        <span class="stat-icon mint">✳</span>
-        <small>{% if current_user.role == 'clan' %}MOJE AKTIVNOSTI{% else %}AKTIVNOSTI{% endif %}</small>
-        <strong>{{ broj_aktivnosti }}</strong>
-        <span class="stat-foot">poslednjih 10 zapisa</span>
-    </div>
-    <div class="stat-card stat-highlight">
-        <span class="stat-icon peach">↗</span>
-        <small>VAŠ SLEDEĆI KORAK</small>
-        <strong class="stat-copy">{% if current_user.role == 'clan' %}Podelite ideju{% else %}Pregledajte tim{% endif %}</strong>
-        <span class="stat-foot">{% if current_user.role == 'clan' %}
-            <a href="{{ url_for('new_post') }}">Nova objava →</a>
-            {% else %}
-            <a href="{{ url_for('manager_posts') }}">Otvori pristigle objave →</a>
-            {% endif %}
-        </span>
-    </div>
-</div>
-<section class="panel">
-    <div class="panel-heading"><div>
-        <span class="eyebrow">TOK SADRŽAJA</span>
-        <h2>{% if current_user.role == 'clan' %}Moje objave{% else %}Nedavne objave{% endif %}</h2>
-    </div>
-    {% if current_user.role in ['menadzer','administrator'] %}
-    <a class="text-link" href="{{ url_for('manager_posts') }}">Sve objave <span>↗</span></a>
-    {% endif %}
-</div>
-{% if posts %}
-<div class="table-wrap">
-    <table>
-        <thead>
-            <tr>
-                <th>NASLOV</th>
-                {% if current_user.role != 'clan' %}
-                <th>ČLAN</th>
-                {% endif %}
-                <th>MREŽA</th>
-                <th>STATUS</th>
-                <th>DATUM</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for post in posts %}
-            <tr>
-                <td>
-                    <a class="row-title" href="{{ url_for('view_post', post_id=post.id) }}">{{ post.title }}</a>
-                </td>
-                {% if current_user.role != 'clan' %}
-                <td>{{ post.member.full_name }}</td>
-                {% endif %}
-                <td>
-                    <span class="network-tag">{{ post.network }}</span>
-                </td>
-                <td>
-                    <span class="status status-{{ post.status }}">{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Odobrena','odbijena':'Odbijena','objavljena':'Objavljena'}[post.status] }}</span>
-                </td>
-                <td>{{ post.created_at.strftime('%d.%m.%Y') }}</td>
-                <td>
-                    <a class="arrow-link" href="{{ url_for('view_post', post_id=post.id) }}">→</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-{% else %}
-<div class="empty-state">
-    <span class="empty-icon">✳</span>
-    <b>Ovde počinje vaš sledeći dobar sadržaj.</b>
-    <span>Još nema objava u ovom pregledu.</span>
-    {% if current_user.role == 'clan' %}
-    <a class="button outline" href="{{ url_for('new_post') }}">Napravi prvu objavu</a>
-    {% endif %}
-</div>
-{% endif %}
+  <div>
+    <span class="eyebrow"><span class="eyebrow-dot"></span> RADNI PROSTOR</span>
+    <h1>Zdravo, {{ current_user.first_name }}.</h1>
+    <p>Pregledajte objave i evidentirani rad.</p>
+  </div>
+  {% if current_user.role == 'clan' %}
+  <a class="button primary" href="{{ url_for('new_post') }}">Nova objava ↗</a>
+  {% endif %}
 </section>
+{# Prikazuje broj zapisa u poslednjim pregledima. #}
+<div class="stats-grid">
+  <div class="stat-card"><small>OBJAVE</small><strong>{{ broj_objava }}</strong><span class="stat-foot">poslednjih 30 zapisa</span></div>
+  <div class="stat-card"><small>EVIDENTIRANI RAD</small><strong>{{ broj_aktivnosti }}</strong><span class="stat-foot">poslednjih 10 zapisa</span></div>
+</div>
+{# Prikazuje objave dostupne korisniku. #}
 <section class="panel">
-    <div class="panel-heading"><div>
-        <span class="eyebrow">DOPRINOS TIMU</span>
-        <h2>Nedavne aktivnosti</h2>
-    </div>
-    {% if current_user.role == 'clan' %}
-    <a class="text-link" href="{{ url_for('new_activity') }}">Evidentiraj rad <span>↗</span></a>
+  <div class="panel-heading"><h2>Objave</h2>
+    {% if current_user.role in ['menadzer', 'administrator'] %}
+    <a class="text-link" href="{{ url_for('manager_posts') }}">Sve objave ↗</a>
     {% endif %}
-</div>
-{% if activities %}
-<div class="table-wrap">
-    <table>
-        <thead>
-            <tr>
-                <th>TIP RADA</th>
-                {% if current_user.role != 'clan' %}
-                <th>ČLAN</th>
-                {% endif %}
-                <th>POVEZANA OBJAVA</th>
-                <th>DATUM</th>
-                <th>STATUS</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for activity in activities %}
-            <tr>
-                <td class="row-title">{{ activity.activity_type.name }}</td>
-                {% if current_user.role != 'clan' %}
-                <td>{{ activity.member.full_name }}</td>
-                {% endif %}
-                <td>{% if activity.post %}
-                    <a class="text-link" href="{{ url_for('view_post', post_id=activity.post.id) }}">{{ activity.post.title }}</a>
-                    {% else %}
-                    <span class="muted">Samostalni rad</span>
-                    {% endif %}
-                </td>
-                <td>{{ activity.activity_date.strftime('%d.%m.%Y') }}</td>
-                <td>
-                    <span class="status status-{{ activity.status }}">{{ {'na_cekanju':'Na potvrdi','odobrena':'Potvrđena','odbijena':'Odbijena'}[activity.status] }}</span>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-{% else %}
-<div class="empty-inline">Još nema evidentiranih aktivnosti.</div>
-{% endif %}
+  </div>
+  {% if posts %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>NASLOV</th>{% if current_user.role != 'clan' %}<th>ČLAN</th>{% endif %}<th>MREŽA</th><th>STATUS</th><th>DATUM</th></tr></thead>
+    <tbody>
+      {% for post in posts %}
+      <tr>
+        <td><a class="row-title" href="{{ url_for('view_post', post_id=post.id) }}">{{ post.title }}</a></td>
+        {% if current_user.role != 'clan' %}<td>{{ post.member.full_name }}</td>{% endif %}
+        <td><span class="network-tag">{{ post.network }}</span></td>
+        <td><span class="status status-{{ post.status }}">{{ {'nacrt':'Nacrt','poslata':'Na pregledu','na_doradi':'Na doradi','odobrena':'Prihvaćena','odbijena':'Odbijena'}[post.status] }}</span></td>
+        <td>{{ post.created_at.strftime('%d.%m.%Y') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty-inline">Još nema objava.</div>{% endif %}
+</section>
+{# Prikazuje rad koji je automatski evidentiran prihvatanjem objave. #}
+<section class="panel">
+  <div class="panel-heading"><h2>Евидентирани радови</h2></div>
+  {% if activities %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>OBJAVA</th><th>VRSTA RADA</th>{% if current_user.role != 'clan' %}<th>ČLAN</th>{% endif %}<th>DATUM</th><th>NAKNADA</th></tr></thead>
+    <tbody>
+      {% for activity in activities %}
+      <tr>
+        <td><a class="text-link" href="{{ url_for('view_post', post_id=activity.post.id) }}">{{ activity.post.title }}</a></td>
+        <td>{{ activity.activity_type.name }}</td>
+        {% if current_user.role != 'clan' %}<td>{{ activity.post.member.full_name }}</td>{% endif %}
+        <td>{{ activity.activity_date.strftime('%d.%m.%Y') }}</td>
+        <td>{{ '%.2f'|format(activity.activity_type.amount) }} RSD</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty-inline">Prihvaćene objave će se ovde prikazati automatski.</div>{% endif %}
 </section>
 {% endblock %}

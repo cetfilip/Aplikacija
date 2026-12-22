@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from uuid import uuid4
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -14,11 +14,13 @@ from werkzeug.utils import secure_filename
 from models import Activity, ActivityType, Payroll, PayrollItem, Post, PostMedia, User, db
 
 NETWORKS = {"facebook", "instagram", "x", "linkedin", "tiktok"}
-POST_STATUSES = {"nacrt", "poslata", "na_doradi", "odobrena", "odbijena", "objavljena"}
-ACTIVITY_STATUSES = {"na_cekanju", "odobrena", "odbijena"}
+POST_STATUSES = {"nacrt", "poslata", "na_doradi", "odobrena", "odbijena"}
+IMAGE_ACTIVITY = "Slikovna objava"
+VIDEO_ACTIVITY = "Video objava"
+ACTIVITY_NAMES = (IMAGE_ACTIVITY, VIDEO_ACTIVITY)
+DEMO_AMOUNTS = (Decimal("1200.00"), Decimal("2000.00"))
 MAX_MEDIA_COUNT = 5
 MAX_MEDIA_BYTES = 25 * 1024 * 1024
-
 
 # Priprema adresu MySQL baze iz podešavanja okruženja.
 def mysql_url():
@@ -34,10 +36,9 @@ def mysql_url():
         password=os.environ.get("MYSQL_PASSWORD", ""),
         host=os.environ.get("MYSQL_HOST", "127.0.0.1"),
         port=int(os.environ.get("MYSQL_PORT", "3306")),
-        database=os.environ.get("MYSQL_DATABASE", "objave_db"),
+        database=os.environ.get("MYSQL_DATABASE", "klub_komunikacije"),
         query={"charset": "utf8mb4"},
     )
-
 
 # Proverava tip i veličinu svakog medijskog priloga.
 def inspect_uploads():
@@ -76,7 +77,6 @@ def inspect_uploads():
         uploads.append((file, name, extension, mime, size))
     return uploads
 
-
 # Podešava Flask aplikaciju, bazu i rute.
 def create_app():
     app = Flask(__name__, instance_relative_config=True)
@@ -90,54 +90,6 @@ def create_app():
     os.makedirs(app.instance_path, exist_ok=True)
     media_dir = Path(app.instance_path) / "media"
     db.init_app(app)
-
-    # Prikazuje poruku kada slanje premaši dozvoljenu veličinu.
-    @app.errorhandler(413)
-    def upload_too_large(error):
-        return render_template("upload_error.html"), 413
-
-    # Uklanja datoteke priloga sa diska.
-    def remove_files(names):
-        # Prolazi kroz zapise i obrađuje svaki izabrani element.
-        for name in names:
-            # Izvršava obradu uz hvatanje grešaka.
-            try:
-                (media_dir / name).unlink(missing_ok=True)
-            # Obrađuje grešku i sprečava prekid aplikacije.
-            except OSError:
-                app.logger.exception("Nije moguće ukloniti medij %s", name)
-
-    # Čuva objavu i priloge i uklanja datoteke ako čuvanje ne uspe.
-    def save_post(post, uploads, removed_media=()):
-        written = []
-        removed_names = [item.storage_name for item in removed_media]
-        # Izvršava obradu uz hvatanje grešaka.
-        try:
-            db.session.add(post)
-            db.session.flush()
-            # Priprema folder kada postoje novi prilozi.
-            if uploads:
-                media_dir.mkdir(parents=True, exist_ok=True)
-            # Prolazi kroz zapise i obrađuje svaki izabrani element.
-            for file, name, extension, mime, size in uploads:
-                stored = f"{uuid4().hex}.{extension}"
-                written.append(stored)
-                file.save(str(media_dir / stored))
-                db.session.add(PostMedia(post_id=post.id, storage_name=stored,
-                                         original_name=name, mime_type=mime, size_bytes=size))
-            # Prolazi kroz zapise i obrađuje svaki izabrani element.
-            for item in removed_media:
-                db.session.delete(item)
-            db.session.commit()
-        # Obrađuje grešku i sprečava prekid aplikacije.
-        except (OSError, SQLAlchemyError):
-            db.session.rollback()
-            remove_files(written)
-            app.logger.exception("Čuvanje objave nije uspelo")
-            flash("Objava nije sačuvana. Pokušajte ponovo.", "error")
-            return False
-        remove_files(removed_names)
-        return True
 
     # Dostavlja prijavljenog korisnika i današnji datum šablonima.
     @app.context_processor
@@ -188,55 +140,6 @@ def create_app():
             return None
         return user
 
-    # Prikazuje pregled objava i aktivnosti prijavljenog korisnika.
-    @app.get("/")
-    def index():
-        # Proverava da li je korisnik prijavljen.
-        if not session.get("user_id"):
-            return render_template("landing.html")
-        user = signed_in_user()
-        # Preusmerava korisnika ako nalog nije dostupan.
-        if not user:
-            return redirect(url_for("login"))
-        query = Post.query
-        # Ograničava pregled na podatke člana.
-        if user.role == "clan":
-            query = query.filter_by(member_id=user.id)
-        posts = query.order_by(Post.created_at.desc()).limit(30).all()
-        # Ograničava pregled na podatke člana.
-        if user.role == "clan":
-            activities = Activity.query.filter_by(member_id=user.id).order_by(Activity.activity_date.desc()).limit(10).all()
-        # Nastavlja obradu prema ishodu prethodnog bloka.
-        else:
-            activities = Activity.query.order_by(Activity.activity_date.desc()).limit(10).all()
-        # Broji prikazane objave i aktivnosti u Pythonu.
-        return render_template("dashboard.html", posts=posts, activities=activities,
-                               broj_objava=len(posts), broj_aktivnosti=len(activities))
-
-    # Proverava podatke za prijavu i postavlja sesiju.
-    @app.route("/prijava", methods=["GET", "POST"])
-    def login():
-        # Obrađuje podatke poslate kroz formu.
-        if request.method == "POST":
-            username = request.form.get("username", "").strip()
-            password = request.form.get("password", "")
-            user = User.query.filter_by(username=username).first()
-            # Proverava nalog, aktivnost i lozinku pri prijavi.
-            if user and user.active and check_password_hash(user.password_hash, password):
-                session.clear()
-                session["user_id"] = user.id
-                flash(f"Dobro došli, {user.first_name}.", "success")
-                return redirect(url_for("index"))
-            flash("Korisničko ime ili lozinka nisu ispravni.", "error")
-        return render_template("login.html")
-
-    # Završava korisničku sesiju.
-    @app.post("/odjava")
-    def logout():
-        session.clear()
-        flash("Uspešno ste se odjavili.", "info")
-        return redirect(url_for("index"))
-
     # Proverava podatke i pravi nalog člana.
     @app.route("/registracija", methods=["GET", "POST"])
     def register():
@@ -265,6 +168,103 @@ def create_app():
                     flash("Imejl ili korisničko ime već postoji.", "error")
         return render_template("register.html")
 
+    # Proverava podatke za prijavu i postavlja sesiju.
+    @app.route("/prijava", methods=["GET", "POST"])
+    def login():
+        # Obrađuje podatke poslate kroz formu.
+        if request.method == "POST":
+            username = request.form.get("username", "").strip()
+            password = request.form.get("password", "")
+            user = User.query.filter_by(username=username).first()
+            # Proverava nalog, aktivnost i lozinku pri prijavi.
+            if user and user.active and check_password_hash(user.password_hash, password):
+                session.clear()
+                session["user_id"] = user.id
+                flash(f"Dobro došli, {user.first_name}.", "success")
+                return redirect(url_for("index"))
+            flash("Korisničko ime ili lozinka nisu ispravni.", "error")
+        return render_template("login.html")
+
+    # Završava korisničku sesiju.
+    @app.post("/odjava")
+    def logout():
+        session.clear()
+        flash("Uspešno ste se odjavili.", "info")
+        return redirect(url_for("index"))
+
+    # Prikazuje pregled objava i aktivnosti prijavljenog korisnika.
+    @app.get("/")
+    def index():
+        # Proverava da li je korisnik prijavljen.
+        if not session.get("user_id"):
+            return render_template("landing.html")
+        user = signed_in_user()
+        # Preusmerava korisnika ako nalog nije dostupan.
+        if not user:
+            return redirect(url_for("login"))
+        query = Post.query
+        # Ograničava pregled na podatke člana.
+        if user.role == "clan":
+            query = query.filter_by(member_id=user.id)
+        posts = query.order_by(Post.created_at.desc()).limit(30).all()
+        # Ograničava pregled na podatke člana.
+        if user.role == "clan":
+            activities = Activity.query.join(Post).filter(Post.member_id == user.id).order_by(Activity.activity_date.desc()).limit(10).all()
+        # Nastavlja obradu prema ishodu prethodnog bloka.
+        else:
+            activities = Activity.query.order_by(Activity.activity_date.desc()).limit(10).all()
+        # Broji prikazane objave i aktivnosti u Pythonu.
+        return render_template("dashboard.html", posts=posts, activities=activities,
+                               broj_objava=len(posts), broj_aktivnosti=len(activities))
+
+    # Prikazuje poruku kada slanje premaši dozvoljenu veličinu.
+    @app.errorhandler(413)
+    def upload_too_large(error):
+        return render_template("upload_error.html"), 413
+
+    # Uklanja datoteke priloga sa diska.
+    def remove_files(names):
+        # Prolazi kroz zapise i obrađuje svaki izabrani element.
+        for name in names:
+            # Izvršava obradu uz hvatanje grešaka.
+            try:
+                (media_dir / name).unlink(missing_ok=True)
+            # Obrađuje grešku i sprečava prekid aplikacije.
+            except OSError:
+                app.logger.exception("Nije moguće ukloniti medij %s", name)
+
+    # Čuva objavu i priloge i uklanja datoteke ako čuvanje ne uspe.
+    def save_post(post, uploads, removed_media=()):
+        written = []
+        removed_names = [item.storage_name for item in removed_media]
+        # Izvršava obradu uz hvatanje grešaka.
+        try:
+            db.session.add(post)
+            db.session.flush()
+            # Priprema folder kada postoje novi prilozi.
+            if uploads:
+                media_dir.mkdir(parents=True, exist_ok=True)
+            # Prolazi kroz zapise i obrađuje svaki izabrani element.
+            for file, name, extension, mime, size in uploads:
+                stored = f"{uuid4().hex}.{extension}"
+                written.append(stored)
+                file.save(str(media_dir / stored))
+                db.session.add(PostMedia(post_id=post.id, storage_name=stored,
+                                         original_name=name, mime_type=mime, size_bytes=size))
+            # Prolazi kroz zapise i obrađuje svaki izabrani element.
+            for item in removed_media:
+                db.session.delete(item)
+            db.session.commit()
+        # Obrađuje grešku i sprečava prekid aplikacije.
+        except (OSError, SQLAlchemyError):
+            db.session.rollback()
+            remove_files(written)
+            app.logger.exception("Čuvanje objave nije uspelo")
+            flash("Objava nije sačuvana. Pokušajte ponovo.", "error")
+            return False
+        remove_files(removed_names)
+        return True
+
     # Prima novu objavu i njene priloge.
     @app.route("/objave/nova", methods=["GET", "POST"])
     @roles_required("clan")
@@ -282,6 +282,9 @@ def create_app():
                 # Izvršava obradu uz hvatanje grešaka.
                 try:
                     uploads = inspect_uploads()
+                    # Svaka objava mora imati sliku ili video.
+                    if not uploads:
+                        raise ValueError("Dodajte najmanje jednu sliku ili video.")
                     # Proverava ograničenje broja medijskih priloga.
                     if len(uploads) > MAX_MEDIA_COUNT:
                         raise ValueError("Objava može imati najviše 5 medijskih priloga.")
@@ -326,6 +329,9 @@ def create_app():
                     # Proverava ograničenje broja medijskih priloga.
                     if len(post.media) - len(removed) + len(uploads) > MAX_MEDIA_COUNT:
                         raise ValueError("Objava može imati najviše 5 medijskih priloga.")
+                    # Sprečava slanje objave bez priloga nakon izmene.
+                    if not len(post.media) - len(removed) + len(uploads):
+                        raise ValueError("Dodajte najmanje jednu sliku ili video.")
                 # Obrađuje grešku i sprečava prekid aplikacije.
                 except (ValueError, TypeError) as error:
                     message = str(error)
@@ -362,19 +368,6 @@ def create_app():
             remove_files(names)
             flash("Objava je obrisana.", "success")
         return redirect(url_for("index"))
-
-    # Beleži da je autor objavio odobrenu objavu.
-    @app.post("/objave/<post_id>/objavljena")
-    @roles_required("clan")
-    def mark_published(post_id):
-        post = db.get_or_404(Post, post_id)
-        # Proverava vlasništvo nad objavom.
-        if post.member_id != session["user_id"] or post.status != "odobrena":
-            abort(403)
-        post.status = "objavljena"
-        db.session.commit()
-        flash("Objava je označena kao objavljena na mreži.", "success")
-        return redirect(url_for("view_post", post_id=post.id))
 
     # Prikazuje prilog korisniku sa pravom pristupa.
     @app.get("/mediji/<media_id>")
@@ -415,104 +408,96 @@ def create_app():
             query = query.filter_by(status=status)
         return render_template("manager_posts.html", posts=query.order_by(Post.created_at.desc()).all(), selected_status=status, statuses=sorted(POST_STATUSES))
 
-    # Čuva odluku menadžera o objavi.
+    # Određuje vrstu objave prema prilozima. Video ima prednost nad slikama.
+    def content_activity(post):
+        if any(item.mime_type.startswith("video/") for item in post.media):
+            return VIDEO_ACTIVITY
+        if any(item.mime_type.startswith("image/") for item in post.media):
+            return IMAGE_ACTIVITY
+        return None
+
+    # Bira poslednju cenu koja važi na dan prihvatanja.
+    def current_fee(name):
+        return ActivityType.query.filter(
+            ActivityType.name == name, ActivityType.valid_from <= date.today()
+        ).order_by(ActivityType.valid_from.desc()).first()
+
+    # Čuva odluku menadžera i automatski evidentira vrstu objave.
     @app.route("/menadzer/objave/<post_id>", methods=["GET", "POST"])
     @roles_required("menadzer", "administrator")
     def review_post(post_id):
-        post = db.get_or_404(Post, post_id)
-        # Obrađuje podatke poslate kroz formu.
+        # Zaključava objavu tokom odlučivanja da bi se sprečio dupli unos.
         if request.method == "POST":
+            post = Post.query.filter_by(id=post_id).with_for_update().first_or_404()
             decision = request.form.get("decision", "")
             comment = request.form.get("comment", "").strip()
-            # Proverava da li objava čeka odluku.
-            if post.status not in {"poslata", "na_doradi"}:
-                flash("Ova objava trenutno ne čeka odluku.", "error")
-            # Proverava da li je izabrana dozvoljena odluka.
-            elif decision not in {"odobrena", "na_doradi", "odbijena"}:
-                flash("Izaberite važeću odluku.", "error")
-            # Zahteva komentar pri vraćanju ili odbijanju objave.
-            elif decision in {"na_doradi", "odbijena"} and not comment:
+            # Proverava da li objava čeka odluku i da li je odluka dozvoljena.
+            if post.status != "poslata" or decision not in {"odobrena", "na_doradi", "odbijena"}:
+                flash("Objava ne čeka odluku ili odluka nije ispravna.", "error")
+            # Zahteva komentar za doradu i odbijanje.
+            elif decision != "odobrena" and not comment:
                 flash("Za doradu ili odbijanje unesite komentar.", "error")
-            # Nastavlja obradu prema ishodu prethodnog bloka.
             else:
+                # Za prihvaćenu objavu bira cenu prema vrsti sadržaja.
+                if decision == "odobrena":
+                    today = date.today()
+                    name = content_activity(post)
+                    fee = current_fee(name) if name else None
+                    # Sprečava prihvatanje bez priloga ili važeće naknade.
+                    if not fee:
+                        db.session.rollback()
+                        flash("Objava mora imati sliku ili video i važeću naknadu za tu vrstu.", "error")
+                        return redirect(url_for("review_post", post_id=post_id))
+                    db.session.add(Activity(post_id=post.id, type_id=fee.id, activity_date=today))
+                # Čuva odluku i aktivnost zajedno.
                 post.status, post.comment, post.manager_id = decision, comment or None, session["user_id"]
-                db.session.commit()
-                flash("Odluka je sačuvana.", "success")
-                return redirect(url_for("manager_posts"))
+                try:
+                    db.session.commit()
+                    flash("Odluka je sačuvana.", "success")
+                    return redirect(url_for("manager_posts"))
+                except IntegrityError:
+                    db.session.rollback()
+                    flash("Objava je već evidentirana. Osvežite pregled.", "error")
+            # Oslobađa zaključavanje kada odluka nije sačuvana.
+            db.session.rollback()
+        else:
+            post = db.get_or_404(Post, post_id)
         return render_template("post_detail.html", post=post, reviewing=True)
 
-    # Proverava datum, cenu i vezu aktivnosti sa objavom.
-    @app.route("/aktivnosti/nova", methods=["GET", "POST"])
-    @roles_required("clan")
-    def new_activity():
-        types = ActivityType.query.filter(ActivityType.valid_from <= date.today()).order_by(ActivityType.name).all()
-        posts = Post.query.filter_by(member_id=session["user_id"], status="objavljena").order_by(Post.created_at.desc()).all()
+    # Dodaje i prikazuje cene pojedinih vrsta rada.
+    @app.route("/administrator/tipovi-aktivnosti", methods=["GET", "POST"])
+    @roles_required("administrator")
+    def activity_types():
         # Obrađuje podatke poslate kroz formu.
         if request.method == "POST":
+            name = request.form.get("name", "")
+            valid_text = request.form.get("valid_from", "")
+            amount_text = request.form.get("amount", "").strip().replace(",", ".")
             # Izvršava obradu uz hvatanje grešaka.
             try:
-                type_id = request.form.get("type_id", "").strip()
-                activity_date = date.fromisoformat(request.form.get("activity_date", ""))
-                type_row = db.session.get(ActivityType, type_id)
-                post_id = request.form.get("post_id") or None
-                post = db.session.get(Post, post_id) if post_id else None
-                # Proverava vrstu aktivnosti i dozvoljeni datum.
-                if not type_row or type_row.valid_from > activity_date or activity_date > date.today():
-                    raise ValueError("Izaberite važeći tip aktivnosti i datum koji nije u budućnosti.")
-                effective_type = ActivityType.query.filter_by(name=type_row.name).filter(
-                    ActivityType.valid_from <= activity_date
-                ).order_by(ActivityType.valid_from.desc()).first()
-                # Proverava da je cena važila na datum aktivnosti.
-                if not effective_type or effective_type.id != type_row.id:
-                    raise ValueError("Za izabrani datum izaberite cenu koja je tada važila.")
-                # Proverava vlasništvo i status povezane objave.
-                if post_id and (not post or post.member_id != session["user_id"] or post.status != "objavljena"):
-                    raise ValueError("Povezana objava mora biti vaša i objavljena.")
-                duplicate_query = Activity.query.filter_by(
-                    member_id=session["user_id"], type_id=type_id, activity_date=activity_date
-                )
-                duplicate_query = duplicate_query.filter(Activity.post_id.is_(None)) if not post else duplicate_query.filter_by(post_id=post.id)
-                # Sprečava ponovno evidentiranje iste aktivnosti.
-                if duplicate_query.first():
-                    raise ValueError("Ista aktivnost je već evidentirana za ovaj datum.")
-                db.session.add(Activity(member_id=session["user_id"], type_id=type_id, post_id=post.id if post else None, activity_date=activity_date))
+                amount = Decimal(amount_text)
+                valid_from = date.fromisoformat(valid_text)
+                # Proverava vrstu rada i da naknada staje u DECIMAL(10,2).
+                if name not in ACTIVITY_NAMES:
+                    raise ValueError("Izaberite važeću vrstu rada.")
+                if not amount.is_finite() or amount < 0 or amount > Decimal("99999999.99") or amount != amount.quantize(Decimal("0.01")):
+                    raise ValueError("Unesite nenegativnu naknadu sa najviše dve decimale.")
+                db.session.add(ActivityType(name=name, amount=amount, valid_from=valid_from))
                 db.session.commit()
-                flash("Aktivnost je evidentirana i čeka potvrdu menadžera.", "success")
-                return redirect(url_for("index"))
+                flash("Dodata je nova naknada. Prethodne cene ostaju sačuvane.", "success")
+                return redirect(url_for("activity_types"))
             # Obrađuje grešku i sprečava prekid aplikacije.
-            except (ValueError, TypeError) as error:
-                message = str(error)
-                # Zamenjuje tehničku grešku razumljivom porukom.
-                if not message or "Invalid isoformat string" in message or "invalid literal" in message:
-                    message = "Proverite datum i tip aktivnosti."
-                flash(message, "error")
-        return render_template("activity_form.html", types=types, posts=posts)
-
-    # Prikazuje aktivnosti koje tim evidentira.
-    @app.get("/menadzer/aktivnosti")
-    @roles_required("menadzer", "administrator")
-    def manager_activities():
-        activities = Activity.query.order_by(Activity.activity_date.desc()).all()
-        return render_template("manager_activities.html", activities=activities)
-
-    # Čuva odluku o potvrdi ili odbijanju aktivnosti.
-    @app.post("/menadzer/aktivnosti/<activity_id>")
-    @roles_required("menadzer", "administrator")
-    def review_activity(activity_id):
-        activity = db.get_or_404(Activity, activity_id)
-        decision = request.form.get("decision", "")
-        # Proverava da aktivnost još čeka odluku.
-        if activity.status != "na_cekanju" or decision not in {"odobrena", "odbijena"}:
-            flash("Aktivnost je već pregledana ili odluka nije ispravna.", "error")
-        # Proverava da li je aktivnost već u obračunu.
-        elif PayrollItem.query.filter_by(activity_id=activity.id).first():
-            flash("Aktivnost već pripada obračunu i ne može se menjati.", "error")
-        # Nastavlja obradu prema ishodu prethodnog bloka.
-        else:
-            activity.status = decision
-            db.session.commit()
-            flash("Odluka o aktivnosti je sačuvana.", "success")
-        return redirect(url_for("manager_activities"))
+            except (ValueError, InvalidOperation, TypeError) as error:
+                db.session.rollback()
+                flash(str(error) or "Unesite ispravnu naknadu i datum.", "error")
+            # Obrađuje grešku i sprečava prekid aplikacije.
+            except IntegrityError:
+                db.session.rollback()
+                flash("Tip sa istim nazivom već postoji od tog datuma.", "error")
+        types = ActivityType.query.filter(ActivityType.name.in_(ACTIVITY_NAMES)).order_by(
+            ActivityType.name, ActivityType.valid_from.desc()
+        ).all()
+        return render_template("activity_types.html", types=types, names=ACTIVITY_NAMES)
 
     # Učitava naknade stavki i sabira ih u Pythonu.
     # Sabira naknade stavki obračuna u Pythonu.
@@ -572,7 +557,7 @@ def create_app():
                 db.session.add(payroll)
                 db.session.flush()
                 already_assigned = db.session.query(PayrollItem.activity_id)
-                eligible = Activity.query.filter_by(member_id=member_id, status="odobrena").filter(
+                eligible = Activity.query.join(Post).filter(Post.member_id == member_id,
                     Activity.activity_date >= first_day,
                     Activity.activity_date < (first_day.replace(day=28) + timedelta(days=4)).replace(day=1),
                     ~Activity.id.in_(already_assigned),
@@ -626,37 +611,6 @@ def create_app():
             flash("Status obračuna je ažuriran.", "success")
         return redirect(url_for("payroll_detail", payroll_id=payroll.id))
 
-    # Dodaje i prikazuje vrste aktivnosti sa važećim cenama.
-    @app.route("/administrator/tipovi-aktivnosti", methods=["GET", "POST"])
-    @roles_required("administrator")
-    def activity_types():
-        # Obrađuje podatke poslate kroz formu.
-        if request.method == "POST":
-            name = request.form.get("name", "").strip()
-            valid_text = request.form.get("valid_from", "")
-            amount_text = request.form.get("amount", "").strip().replace(",", ".")
-            # Izvršava obradu uz hvatanje grešaka.
-            try:
-                amount = Decimal(amount_text)
-                valid_from = date.fromisoformat(valid_text)
-                # Proverava naziv vrste aktivnosti i iznos naknade.
-                if not name or len(name) > 100 or amount < 0 or not amount.is_finite():
-                    raise ValueError("Naziv mora biti popunjen, a naknada nenegativna.")
-                db.session.add(ActivityType(name=name, amount=amount, valid_from=valid_from))
-                db.session.commit()
-                flash("Dodat je tip aktivnosti. Stara cena ostaje nepromenjena.", "success")
-                return redirect(url_for("activity_types"))
-            # Obrađuje grešku i sprečava prekid aplikacije.
-            except (ValueError, InvalidOperation, TypeError) as error:
-                db.session.rollback()
-                flash(str(error) or "Unesite ispravnu naknadu i datum.", "error")
-            # Obrađuje grešku i sprečava prekid aplikacije.
-            except IntegrityError:
-                db.session.rollback()
-                flash("Tip sa istim nazivom već postoji od tog datuma.", "error")
-        types = ActivityType.query.order_by(ActivityType.name, ActivityType.valid_from.desc()).all()
-        return render_template("activity_types.html", types=types)
-
     # Pravi tabele koje nedostaju u bazi.
     @app.cli.command("init-db")
     def init_db():
@@ -679,13 +633,11 @@ def create_app():
         # Prolazi kroz zapise i obrađuje svaki izabrani element.
         for first, last, email, username, role, password in demo_users:
             db.session.add(User(first_name=first, last_name=last, email=email, username=username, role=role, password_hash=generate_password_hash(password)))
-        db.session.add_all([
-            ActivityType(name="Kreiranje objave", amount=Decimal("1200.00"), valid_from=date(2026, 1, 1)),
-            ActivityType(name="Priprema vizuala", amount=Decimal("800.00"), valid_from=date(2026, 1, 1)),
-            ActivityType(name="Vođenje kampanje", amount=Decimal("2000.00"), valid_from=date(2026, 1, 1)),
-        ])
+        # Dodaje početne probne cene svih vrsta rada.
+        for name, amount in zip(ACTIVITY_NAMES, DEMO_AMOUNTS):
+            db.session.add(ActivityType(name=name, amount=amount, valid_from=date.today()))
         db.session.commit()
-        print("Dodati su probni nalozi i tri tipa aktivnosti. Lozinke su navedene u README-u.")
+        print("Dodati su probni nalozi i naknade za slikovne i video objave. Lozinke su navedene u README-u.")
 
     return app
 

@@ -15,9 +15,9 @@
     <nav class="nav-links">
       {% if current_user %}
         <a href="{{ url_for('index') }}">Pregled</a>
-        {% if current_user.role == 'clan' %}<a href="{{ url_for('new_post') }}">Nova objava</a><a href="{{ url_for('new_activity') }}">Evidentiraj rad</a>{% endif %}
-        {% if current_user.role in ['menadzer','administrator'] %}<a href="{{ url_for('manager_posts') }}">Objave</a><a href="{{ url_for('manager_activities') }}">Aktivnosti</a>{% endif %}
-        {% if current_user.role == 'administrator' %}<a href="{{ url_for('payroll_list') }}">Obračuni</a><a href="{{ url_for('activity_types') }}">Tipovi aktivnosti</a>{% endif %}
+        {% if current_user.role == 'clan' %}<a href="{{ url_for('new_post') }}">Nova objava</a>{% endif %}
+        {% if current_user.role in ['menadzer','administrator'] %}<a href="{{ url_for('manager_posts') }}">Objave</a>{% endif %}
+        {% if current_user.role == 'administrator' %}<a href="{{ url_for('payroll_list') }}">Obračuni</a><a href="{{ url_for('activity_types') }}">Naknade</a>{% endif %}
         <span class="nav-user">{{ current_user.first_name }} · {{ {'clan':'Član','menadzer':'Menadžer','administrator':'Administrator'}[current_user.role] }}</span>
         <form method="post" action="{{ url_for('logout') }}"><button class="link-button">Odjava</button></form>
       {% else %}<a href="{{ url_for('login') }}">Prijava</a><a class="nav-cta" href="{{ url_for('register') }}">Napravi nalog <span>↗</span></a>{% endif %}
