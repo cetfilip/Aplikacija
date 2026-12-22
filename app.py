@@ -1,5 +1,3 @@
-"""Flask entry point and business rules for the club publishing workflow."""
-
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -24,7 +22,6 @@ MAX_MEDIA_BYTES = 25 * 1024 * 1024
 
 # Priprema adresu MySQL baze iz podešavanja okruženja.
 def mysql_url():
-    """Build the URL safely even when a password contains special characters."""
     # Koristi potpunu adresu baze kada je podešena.
     if os.environ.get("DATABASE_URL"):
         url = make_url(os.environ["DATABASE_URL"])
@@ -44,7 +41,6 @@ def mysql_url():
 
 # Proverava tip i veličinu svakog medijskog priloga.
 def inspect_uploads():
-    """Check file signatures and sizes before writing any media to disk."""
     uploads = []
     # Prolazi kroz zapise i obrađuje svaki izabrani element.
     for file in request.files.getlist("media"):
@@ -82,7 +78,7 @@ def inspect_uploads():
 
 
 # Podešava Flask aplikaciju, bazu i rute.
-def create_app(test_config=None):
+def create_app():
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY", "local-development-key-change-before-deployment"),
@@ -91,9 +87,6 @@ def create_app(test_config=None):
         SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
         MAX_CONTENT_LENGTH=64 * 1024 * 1024,
     )
-    # Primeni dodatna podešavanja ako su prosleđena.
-    if test_config:
-        app.config.update(test_config)
     os.makedirs(app.instance_path, exist_ok=True)
     media_dir = Path(app.instance_path) / "media"
     db.init_app(app)
@@ -116,7 +109,6 @@ def create_app(test_config=None):
 
     # Čuva objavu i priloge i uklanja datoteke ako čuvanje ne uspe.
     def save_post(post, uploads, removed_media=()):
-        """Commit post and media metadata together; clean files on failure."""
         written = []
         removed_names = [item.storage_name for item in removed_media]
         # Izvršava obradu uz hvatanje grešaka.
@@ -668,14 +660,12 @@ def create_app(test_config=None):
     # Pravi tabele koje nedostaju u bazi.
     @app.cli.command("init-db")
     def init_db():
-        """Create empty tables. Run once when setting up a local copy."""
         db.create_all()
         print("Tabele su napravljene.")
 
     # Dodaje probne naloge i vrste aktivnosti u praznu bazu.
     @app.cli.command("seed-demo")
     def seed_demo():
-        """Add clearly marked demo accounts and activity types to an empty database."""
         db.create_all()
         # Sprečava ponovno dodavanje probnih naloga.
         if User.query.first():
