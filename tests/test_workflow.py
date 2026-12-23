@@ -66,17 +66,17 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn(b'<h2 class="post-detail-title">Test</h2>', odgovor.data)
         self.assertIn(b"Opis", odgovor.data)
 
-    # Proverava da AVIF nije prepoznat kao MP4.
-    def test_prepoznavanje_avif_i_mp4(self):
-        avif = (24).to_bytes(4, "big") + b"ftypavif" + bytes(4) + b"mif1isom"
+    # Proverava da se MP4 prepoznaje po zaglavlju priloga.
+    def test_prepoznavanje_mp4(self):
         mp4 = (20).to_bytes(4, "big") + b"ftypisom" + bytes(4) + b"mp42"
-        self.assertEqual(aplikacija.iso_media_type(avif), ("avif", "image/avif"))
-        self.assertEqual(aplikacija.iso_media_type(mp4), ("mp4", "video/mp4"))
+        with self.app.test_request_context(data={"media": (BytesIO(mp4), "video.mp4")}):
+            prilog = aplikacija.inspect_uploads()[0]
+            self.assertEqual(prilog[2:4], ("mp4", "video/mp4"))
 
     # Proverava da se slika i video prikazuju različitim elementima.
     def test_prikaz_slike_i_videa(self):
         slika = PostMedia.query.filter_by(post_id=self.objava).one()
-        slika.mime_type = "image/avif"
+        slika.mime_type = "image/jpeg"
         db.session.add(PostMedia(post_id=self.objava, storage_name="video.mp4", original_name="video.mp4",
                                  mime_type="video/mp4", size_bytes=20))
         db.session.commit()

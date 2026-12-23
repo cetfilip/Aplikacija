@@ -41,25 +41,6 @@ def mysql_url():
         query={"charset": "utf8mb4"},
     )
 
-# Razlikuje AVIF slike od MP4 videa u ISO BMFF datotekama.
-def iso_media_type(header):
-    if len(header) < 16 or header[4:8] != b"ftyp":
-        return None
-    box_size = int.from_bytes(header[:4], "big")
-    if box_size < 16:
-        return None
-    brands = {header[8:12]}
-    brands.update(header[i:i + 4] for i in range(16, min(box_size, len(header)) - 3, 4))
-    # AVIF može imati i kompatibilne video ili HEIF oznake.
-    if brands & {b"avif", b"avis"}:
-        return "avif", "image/avif"
-    if brands & {b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"}:
-        return None
-    if brands & {b"isom", b"iso2", b"iso3", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"dash"}:
-        return "mp4", "video/mp4"
-    return None
-
-
 # Proverava tip i veličinu svakog medijskog priloga.
 def inspect_uploads():
     uploads = []
@@ -81,18 +62,15 @@ def inspect_uploads():
         # Proverava WebP oznaku u zaglavlju.
         elif header[:4] == b"RIFF" and header[8:12] == b"WEBP":
             extension, mime = "webp", "image/webp"
-        # Proverava oznake AVIF slike ili MP4 videa.
+        # Prepoznaje MP4 po oznaci u zaglavlju.
         elif header[4:8] == b"ftyp":
-            detected = iso_media_type(header)
-            if not detected:
-                raise ValueError("Nepodržan format slike ili videa.")
-            extension, mime = detected
+            extension, mime = "mp4", "video/mp4"
         # Prepoznaje format slike ili videa po početnim bajtovima.
         elif header.startswith(b"\x1a\x45\xdf\xa3"):
             extension, mime = "webm", "video/webm"
         # Nastavlja obradu prema ishodu prethodnog bloka.
         else:
-            raise ValueError("Dozvoljeni su JPEG, PNG, WebP, AVIF, MP4 i WebM fajlovi.")
+            raise ValueError("Dozvoljeni su JPEG, PNG, WebP, MP4 i WebM fajlovi.")
         # Odbija prilog koji prelazi dozvoljenu veličinu.
         if size > MAX_MEDIA_BYTES:
             raise ValueError("Jedan fajl može imati najviše 25 MB.")
