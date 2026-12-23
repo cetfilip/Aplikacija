@@ -35,7 +35,11 @@ class User(db.Model):
     email = db.Column("email", db.String(120), unique=True, nullable=False)
     username = db.Column("korisnicko_ime", db.String(50), unique=True, nullable=False)
     password_hash = db.Column("lozinka_hash", db.String(255), nullable=False)
-    role = db.Column("uloga", db.String(20), nullable=False, default="clan", index=True)
+    role = db.Column(
+        "uloga",
+        db.Enum("clan", "menadzer", "administrator", name="uloga_korisnika", validate_strings=True),
+        nullable=False, default="clan", server_default="clan", index=True
+    )
     active = db.Column("aktivan", db.Boolean, nullable=False, default=True)
 
     __table_args__ = (CheckConstraint("uloga IN ('administrator','menadzer','clan')", name="ck_uloga"),)
@@ -98,17 +102,22 @@ class ActivityType(db.Model):
     )
 
 
-# Evidentira jednu vrstu rada na prihvaćenoj objavi.
+# Evidentira naknadu za pojedinačni prilog prihvaćene objave.
 class Activity(db.Model):
     __tablename__ = "aktivnost"
 
     id = primarni_kljuc("id_aktivnosti")
     type_id = strani_kljuc("id_tipa", "tip_aktivnosti.id_tipa")
-    post_id = strani_kljuc("id_objave", "objava.id_objave")
+    media_id = strani_kljuc("id_medija", "medij_objave.id_medija")
     activity_date = db.Column("datum", db.Date, nullable=False, index=True)
     activity_type = db.relationship("ActivityType")
-    post = db.relationship("Post")
-    __table_args__ = (UniqueConstraint("id_objave", name="uq_aktivnost_objava"),)
+    media = db.relationship("PostMedia")
+    __table_args__ = (UniqueConstraint("id_medija", name="uq_aktivnost_medij"),)
+
+    # Vraća objavu kojoj prilog pripada.
+    @property
+    def post(self):
+        return self.media.post
 
 
 # Predstavlja mesečni obračun jednog člana.

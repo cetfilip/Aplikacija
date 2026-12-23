@@ -10,7 +10,7 @@ CREATE TABLE korisnik (
   email VARCHAR(120) NOT NULL UNIQUE,
   korisnicko_ime VARCHAR(50) NOT NULL UNIQUE,
   lozinka_hash VARCHAR(255) NOT NULL,
-  uloga VARCHAR(20) NOT NULL DEFAULT 'clan',
+  uloga ENUM('clan','menadzer','administrator') NOT NULL DEFAULT 'clan',
   aktivan BOOLEAN NOT NULL DEFAULT TRUE,
   INDEX ix_korisnik_uloga (uloga),
   CONSTRAINT ck_uloga CHECK (uloga IN ('administrator','menadzer','clan'))
@@ -58,16 +58,16 @@ CREATE TABLE tip_aktivnosti (
   CONSTRAINT ck_iznos CHECK (iznos >= 0)
 ) ENGINE=InnoDB;
 
--- Evidentira jednu vrstu rada po prihvaćenoj objavi.
+-- Evidentira jednu naknadu po prilogu prihvaćene objave.
 CREATE TABLE aktivnost (
   id_aktivnosti VARCHAR(32) PRIMARY KEY,
   id_tipa VARCHAR(32) NOT NULL,
-  id_objave VARCHAR(32) NOT NULL,
+  id_medija VARCHAR(32) NOT NULL,
   datum DATE NOT NULL,
-  UNIQUE KEY uq_aktivnost_objava (id_objave),
+  UNIQUE KEY uq_aktivnost_medij (id_medija),
   INDEX ix_aktivnost_datum (datum),
   CONSTRAINT fk_aktivnost_tip FOREIGN KEY (id_tipa) REFERENCES tip_aktivnosti(id_tipa),
-  CONSTRAINT fk_aktivnost_objava FOREIGN KEY (id_objave) REFERENCES objava(id_objave)
+  CONSTRAINT fk_aktivnost_medij FOREIGN KEY (id_medija) REFERENCES medij_objave(id_medija)
 ) ENGINE=InnoDB;
 
 -- Čuva mesečni obračun i njegov status.
@@ -106,7 +106,8 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM obracun o
       JOIN aktivnost a ON a.id_aktivnosti = NEW.id_aktivnosti
-      JOIN objava p ON p.id_objave = a.id_objave AND p.id_clana = o.id_clana
+      JOIN medij_objave m ON m.id_medija = a.id_medija
+      JOIN objava p ON p.id_objave = m.id_objave AND p.id_clana = o.id_clana
     WHERE o.id_obracuna = NEW.id_obracuna AND a.id_aktivnosti = NEW.id_aktivnosti
       AND o.status = 'nacrt' AND p.status = 'odobrena'
       AND YEAR(a.datum) = YEAR(o.mesec) AND MONTH(a.datum) = MONTH(o.mesec)

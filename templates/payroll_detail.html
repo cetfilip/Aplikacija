@@ -1,1 +1,47 @@
-{% extends 'base.html' %}{% block title %}Obračun · {{ payroll.member.full_name }}{% endblock %}{% block content %}<section class="page-heading"><div><a class="back-link" href="{{ url_for('payroll_list') }}">← Svi obračuni</a><span class="eyebrow"><span class="eyebrow-dot"></span> OBRAČUN ZA {{ payroll.month.strftime('%m.%Y') }}</span><h1>{{ payroll.member.full_name }}</h1><p>Pregled stavki koje čine mesečnu naknadu.</p></div><span class="status status-{{ payroll.status }}">{{ {'nacrt':'Nacrt','odobren':'Odobren','isplacen':'Isplaćen'}[payroll.status] }}</span></section><div class="total-card"><div><span class="eyebrow">UKUPNO · OBRAČUNATO IZ STAVKI</span><div class="total-amount">{{ '%.2f'|format(total) }} <small>RSD</small></div></div><span class="total-symbol">∑</span></div><section class="panel"><div class="panel-heading"><div><span class="eyebrow">POTVRĐEN RAD</span><h2>Stavke obračuna</h2></div></div>{% if payroll.items %}<div class="table-wrap"><table><thead><tr><th>AKTIVNOST</th><th>DATUM</th><th>IZNOS PO AKTIVNOSTI</th><th>POVEZANA OBJAVA</th></tr></thead><tbody>{% for item in payroll.items %}<tr><td class="row-title">{{ item.activity.activity_type.name }}</td><td>{{ item.activity.activity_date.strftime('%d.%m.%Y') }}</td><td>{{ '%.2f'|format(item.activity.activity_type.amount) }} RSD</td><td>{% if item.activity.post %}<a class="text-link" href="{{ url_for('view_post', post_id=item.activity.post.id) }}">{{ item.activity.post.title }}</a>{% else %}<span class="muted">Samostalni rad</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-inline">Ovaj obračun nema stavke. Prazan obračun ne može biti odobren.</div>{% endif %}</section>{% if payroll.status != 'isplacen' %}<form class="status-action" method="post" action="{{ url_for('update_payroll_status', payroll_id=payroll.id) }}"><span>{% if payroll.status == 'nacrt' %}Potvrdite obračun nakon pregleda svih stavki.{% else %}Evidentirajte da je naknada isplaćena.{% endif %}</span><button class="button primary" name="status" value="{{ 'odobren' if payroll.status == 'nacrt' else 'isplacen' }}">{{ 'Odobri obračun' if payroll.status == 'nacrt' else 'Označi kao isplaćen' }} <span>↗</span></button></form>{% endif %}{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Obračun · {{ payroll.member.full_name }}{% endblock %}
+{% block content %}
+{# Prikazuje člana, mesec i status obračuna. #}
+<section class="page-heading">
+  <div>
+    <a class="back-link" href="{{ url_for('payroll_list') }}">← Svi obračuni</a>
+    <span class="eyebrow">OBRAČUN ZA {{ payroll.month.strftime('%m.%Y') }}</span>
+    <h1>{{ payroll.member.full_name }}</h1>
+    <p>Pregled naknada po prilozima prihvaćenih objava.</p>
+  </div>
+  <span class="status status-{{ payroll.status }}">{{ {'nacrt':'Nacrt','odobren':'Odobren','isplacen':'Isplaćen'}[payroll.status] }}</span>
+</section>
+{# Prikazuje zbir izračunat u Pythonu. #}
+<div class="total-card"><div><span class="eyebrow">UKUPNO</span>
+  <div class="total-amount">{{ '%.2f'|format(total) }} <small>RSD</small></div>
+</div><span class="total-symbol">∑</span></div>
+{# Prikazuje pojedinačne priloge koji ulaze u zbir. #}
+<section class="panel">
+  <div class="panel-heading"><h2>Stavke obračuna</h2></div>
+  {% if payroll.items %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>VRSTA</th><th>PRILOG</th><th>OBJAVA</th><th>DATUM</th><th>NAKNADA</th></tr></thead>
+    <tbody>
+      {% for item in payroll.items %}
+      <tr>
+        <td>{{ activity_labels.get(item.activity.activity_type.name, item.activity.activity_type.name) }}</td>
+        <td>{{ item.activity.media.original_name }}</td>
+        <td><a class="text-link" href="{{ url_for('view_post', post_id=item.activity.post.id) }}">{{ item.activity.post.title }}</a></td>
+        <td>{{ item.activity.activity_date.strftime('%d.%m.%Y') }}</td>
+        <td>{{ '%.2f'|format(item.activity.activity_type.amount) }} RSD</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty-inline">Ovaj obračun nema stavke.</div>{% endif %}
+</section>
+{# Omogućava sledeću dozvoljenu promenu statusa. #}
+{% if payroll.status != 'isplacen' %}
+<form class="status-action" method="post" action="{{ url_for('update_payroll_status', payroll_id=payroll.id) }}">
+  <span>{{ 'Potvrdite obračun nakon pregleda.' if payroll.status == 'nacrt' else 'Evidentirajte isplatu.' }}</span>
+  <button class="button primary" name="status" value="{{ 'odobren' if payroll.status == 'nacrt' else 'isplacen' }}">
+    {{ 'Odobri obračun' if payroll.status == 'nacrt' else 'Označi kao isplaćen' }}
+  </button>
+</form>
+{% endif %}
+{% endblock %}

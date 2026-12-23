@@ -46,12 +46,13 @@
   <div class="panel-heading"><h2>Евидентирани радови</h2></div>
   {% if activities %}
   <div class="table-wrap"><table>
-    <thead><tr><th>OBJAVA</th><th>VRSTA RADA</th>{% if current_user.role != 'clan' %}<th>ČLAN</th>{% endif %}<th>DATUM</th><th>NAKNADA</th></tr></thead>
+    <thead><tr><th>OBJAVA</th><th>PRILOG</th><th>VRSTA RADA</th>{% if current_user.role != 'clan' %}<th>ČLAN</th>{% endif %}<th>DATUM</th><th>NAKNADA</th></tr></thead>
     <tbody>
       {% for activity in activities %}
       <tr>
         <td><a class="text-link" href="{{ url_for('view_post', post_id=activity.post.id) }}">{{ activity.post.title }}</a></td>
-        <td>{{ activity.activity_type.name }}</td>
+        <td>{{ activity.media.original_name }}</td>
+        <td>{{ activity_labels.get(activity.activity_type.name, activity.activity_type.name) }}</td>
         {% if current_user.role != 'clan' %}<td>{{ activity.post.member.full_name }}</td>{% endif %}
         <td>{{ activity.activity_date.strftime('%d.%m.%Y') }}</td>
         <td>{{ '%.2f'|format(activity.activity_type.amount) }} RSD</td>

@@ -18,6 +18,7 @@ POST_STATUSES = {"nacrt", "poslata", "na_doradi", "odobrena", "odbijena"}
 IMAGE_ACTIVITY = "Slikovna objava"
 VIDEO_ACTIVITY = "Video objava"
 ACTIVITY_NAMES = (IMAGE_ACTIVITY, VIDEO_ACTIVITY)
+ACTIVITY_LABELS = {IMAGE_ACTIVITY: "Slika", VIDEO_ACTIVITY: "Video"}
 DEMO_AMOUNTS = (Decimal("1200.00"), Decimal("2000.00"))
 MAX_MEDIA_COUNT = 5
 MAX_MEDIA_BYTES = 25 * 1024 * 1024
@@ -40,6 +41,25 @@ def mysql_url():
         query={"charset": "utf8mb4"},
     )
 
+# Razlikuje AVIF slike od MP4 videa u ISO BMFF datotekama.
+def iso_media_type(header):
+    if len(header) < 16 or header[4:8] != b"ftyp":
+        return None
+    box_size = int.from_bytes(header[:4], "big")
+    if box_size < 16:
+        return None
+    brands = {header[8:12]}
+    brands.update(header[i:i + 4] for i in range(16, min(box_size, len(header)) - 3, 4))
+    # AVIF može imati i kompatibilne video ili HEIF oznake.
+    if brands & {b"avif", b"avis"}:
+        return "avif", "image/avif"
+    if brands & {b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"}:
+        return None
+    if brands & {b"isom", b"iso2", b"iso3", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"dash"}:
+        return "mp4", "video/mp4"
+    return None
+
+
 # Proverava tip i veličinu svakog medijskog priloga.
 def inspect_uploads():
     uploads = []
@@ -48,7 +68,7 @@ def inspect_uploads():
         # Preskače prazno polje za prilog.
         if not file or not file.filename:
             continue
-        header = file.stream.read(16)
+        header = file.stream.read(256)
         file.stream.seek(0, os.SEEK_END)
         size = file.stream.tell()
         file.stream.seek(0)
@@ -61,15 +81,18 @@ def inspect_uploads():
         # Proverava WebP oznaku u zaglavlju.
         elif header[:4] == b"RIFF" and header[8:12] == b"WEBP":
             extension, mime = "webp", "image/webp"
-        # Proverava oznaku MP4 datoteke.
+        # Proverava oznake AVIF slike ili MP4 videa.
         elif header[4:8] == b"ftyp":
-            extension, mime = "mp4", "video/mp4"
+            detected = iso_media_type(header)
+            if not detected:
+                raise ValueError("Nepodržan format slike ili videa.")
+            extension, mime = detected
         # Prepoznaje format slike ili videa po početnim bajtovima.
         elif header.startswith(b"\x1a\x45\xdf\xa3"):
             extension, mime = "webm", "video/webm"
         # Nastavlja obradu prema ishodu prethodnog bloka.
         else:
-            raise ValueError("Dozvoljeni su JPEG, PNG, WebP, MP4 i WebM fajlovi.")
+            raise ValueError("Dozvoljeni su JPEG, PNG, WebP, AVIF, MP4 i WebM fajlovi.")
         # Odbija prilog koji prelazi dozvoljenu veličinu.
         if size > MAX_MEDIA_BYTES:
             raise ValueError("Jedan fajl može imati najviše 25 MB.")
@@ -96,7 +119,8 @@ def create_app():
     def inject_user():
         user = db.session.get(User, session.get("user_id")) if session.get("user_id") else None
         today = date.today()
-        return {"current_user": user, "today": today.isoformat(), "max_month": today.strftime("%Y-%m")}
+        return {"current_user": user, "today": today.isoformat(), "max_month": today.strftime("%Y-%m"),
+                "activity_labels": ACTIVITY_LABELS}
 
     # Preusmerava neprijavljenog korisnika na prijavu.
     def login_required(view):
@@ -209,7 +233,9 @@ def create_app():
         posts = query.order_by(Post.created_at.desc()).limit(30).all()
         # Ograničava pregled na podatke člana.
         if user.role == "clan":
-            activities = Activity.query.join(Post).filter(Post.member_id == user.id).order_by(Activity.activity_date.desc()).limit(10).all()
+            activities = Activity.query.join(PostMedia, Activity.media_id == PostMedia.id).join(
+                Post, PostMedia.post_id == Post.id
+            ).filter(Post.member_id == user.id).order_by(Activity.activity_date.desc()).limit(10).all()
         # Nastavlja obradu prema ishodu prethodnog bloka.
         else:
             activities = Activity.query.order_by(Activity.activity_date.desc()).limit(10).all()
@@ -358,7 +384,7 @@ def create_app():
         if post.member_id != session["user_id"] or post.status not in {"nacrt", "na_doradi", "odbijena"}:
             abort(403)
         # Proverava da objava nema povezane aktivnosti pre brisanja.
-        if Activity.query.filter_by(post_id=post.id).first():
+        if Activity.query.join(PostMedia, Activity.media_id == PostMedia.id).filter(PostMedia.post_id == post.id).first():
             flash("Objava povezana sa evidencijom rada ne može da se obriše.", "error")
         # Nastavlja obradu prema ishodu prethodnog bloka.
         else:
@@ -408,11 +434,11 @@ def create_app():
             query = query.filter_by(status=status)
         return render_template("manager_posts.html", posts=query.order_by(Post.created_at.desc()).all(), selected_status=status, statuses=sorted(POST_STATUSES))
 
-    # Određuje vrstu objave prema prilozima. Video ima prednost nad slikama.
-    def content_activity(post):
-        if any(item.mime_type.startswith("video/") for item in post.media):
+    # Određuje vrstu naknade za pojedinačni prilog.
+    def content_activity(item):
+        if item.mime_type.startswith("video/"):
             return VIDEO_ACTIVITY
-        if any(item.mime_type.startswith("image/") for item in post.media):
+        if item.mime_type.startswith("image/"):
             return IMAGE_ACTIVITY
         return None
 
@@ -422,7 +448,7 @@ def create_app():
             ActivityType.name == name, ActivityType.valid_from <= date.today()
         ).order_by(ActivityType.valid_from.desc()).first()
 
-    # Čuva odluku menadžera i automatski evidentira vrstu objave.
+    # Čuva odluku menadžera i evidentira naknadu za svaki prilog.
     @app.route("/menadzer/objave/<post_id>", methods=["GET", "POST"])
     @roles_required("menadzer", "administrator")
     def review_post(post_id):
@@ -438,17 +464,19 @@ def create_app():
             elif decision != "odobrena" and not comment:
                 flash("Za doradu ili odbijanje unesite komentar.", "error")
             else:
-                # Za prihvaćenu objavu bira cenu prema vrsti sadržaja.
+                # Za svaki prilog prihvaćene objave bira važeću cenu.
                 if decision == "odobrena":
                     today = date.today()
-                    name = content_activity(post)
-                    fee = current_fee(name) if name else None
-                    # Sprečava prihvatanje bez priloga ili važeće naknade.
-                    if not fee:
+                    names = [content_activity(item) for item in post.media]
+                    fees = {name: current_fee(name) for name in set(names) if name}
+                    # Sprečava prihvatanje bez priloga ili odgovarajuće naknade.
+                    if not names or any(not name or not fees.get(name) for name in names):
                         db.session.rollback()
                         flash("Objava mora imati sliku ili video i važeću naknadu za tu vrstu.", "error")
                         return redirect(url_for("review_post", post_id=post_id))
-                    db.session.add(Activity(post_id=post.id, type_id=fee.id, activity_date=today))
+                    # Svaki prilog stvara jednu stavku naknade.
+                    for item, name in zip(post.media, names):
+                        db.session.add(Activity(media_id=item.id, type_id=fees[name].id, activity_date=today))
                 # Čuva odluku i aktivnost zajedno.
                 post.status, post.comment, post.manager_id = decision, comment or None, session["user_id"]
                 try:
@@ -557,7 +585,9 @@ def create_app():
                 db.session.add(payroll)
                 db.session.flush()
                 already_assigned = db.session.query(PayrollItem.activity_id)
-                eligible = Activity.query.join(Post).filter(Post.member_id == member_id,
+                eligible = Activity.query.join(PostMedia, Activity.media_id == PostMedia.id).join(
+                    Post, PostMedia.post_id == Post.id
+                ).filter(Post.member_id == member_id,
                     Activity.activity_date >= first_day,
                     Activity.activity_date < (first_day.replace(day=28) + timedelta(days=4)).replace(day=1),
                     ~Activity.id.in_(already_assigned),

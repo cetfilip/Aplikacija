@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from unittest.mock import patch
+from sqlalchemy.exc import StatementError
 
 import app as aplikacija
 from models import Activity, ActivityType, Payroll, Post, PostMedia, User, db
@@ -48,6 +49,42 @@ class WorkflowTest(unittest.TestCase):
         with self.client.session_transaction() as session:
             session["user_id"] = user_id
 
+    # Proverava da aplikacija odbija nepoznatu ulogu.
+    def test_nevazeca_uloga(self):
+        korisnik = User(first_name="Test", last_name="Test", email="test@example.test",
+                       username="test", password_hash="test", role="menadzerr")
+        db.session.add(korisnik)
+        with self.assertRaises(StatementError):
+            db.session.flush()
+        db.session.rollback()
+
+    # Proverava da menadžer vidi naslov i opis objave.
+    def test_naslov_u_pregledu(self):
+        self.prijavi(self.menadzer)
+        odgovor = self.client.get(f"/menadzer/objave/{self.objava}")
+        self.assertEqual(odgovor.status_code, 200)
+        self.assertIn(b'<h2 class="post-detail-title">Test</h2>', odgovor.data)
+        self.assertIn(b"Opis", odgovor.data)
+
+    # Proverava da AVIF nije prepoznat kao MP4.
+    def test_prepoznavanje_avif_i_mp4(self):
+        avif = (24).to_bytes(4, "big") + b"ftypavif" + bytes(4) + b"mif1isom"
+        mp4 = (20).to_bytes(4, "big") + b"ftypisom" + bytes(4) + b"mp42"
+        self.assertEqual(aplikacija.iso_media_type(avif), ("avif", "image/avif"))
+        self.assertEqual(aplikacija.iso_media_type(mp4), ("mp4", "video/mp4"))
+
+    # Proverava da se slika i video prikazuju različitim elementima.
+    def test_prikaz_slike_i_videa(self):
+        slika = PostMedia.query.filter_by(post_id=self.objava).one()
+        slika.mime_type = "image/avif"
+        db.session.add(PostMedia(post_id=self.objava, storage_name="video.mp4", original_name="video.mp4",
+                                 mime_type="video/mp4", size_bytes=20))
+        db.session.commit()
+        self.prijavi(self.clan)
+        odgovor = self.client.get(f"/objave/{self.objava}")
+        self.assertEqual(odgovor.data.count(b"<img "), 1)
+        self.assertEqual(odgovor.data.count(b"<video "), 1)
+
     # Proverava da prihvaćena slika daje jednu naknadu i ulazi u obračun.
     def test_slikovna_objava_i_obracun(self):
         self.prijavi(self.menadzer)
@@ -62,15 +99,34 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(len(obracun.items), 1)
         self.assertIn(b"1200.00", self.client.get(f"/obracuni/{obracun.id}").data)
 
-    # Proverava da video ima prednost kada objava sadrži i sliku.
+    # Proverava da se slika i video obračunavaju zajedno.
     def test_video_sa_slikom(self):
         db.session.add(PostMedia(post_id=self.objava, storage_name="video.mp4", original_name="video.mp4",
                                  mime_type="video/mp4", size_bytes=20))
         db.session.commit()
         self.prijavi(self.menadzer)
         self.client.post(f"/menadzer/objave/{self.objava}", data={"decision": "odobrena"})
-        self.assertEqual(Activity.query.count(), 1)
-        self.assertEqual(Activity.query.one().activity_type.name, aplikacija.VIDEO_ACTIVITY)
+        self.assertEqual(Activity.query.count(), 2)
+        self.assertEqual({a.activity_type.name for a in Activity.query.all()},
+                         {aplikacija.IMAGE_ACTIVITY, aplikacija.VIDEO_ACTIVITY})
+        self.prijavi(self.admin)
+        self.client.post("/obracuni/novi", data={"member_id": self.clan, "month": date.today().strftime("%Y-%m")})
+        obracun = Payroll.query.one()
+        self.assertIn(b"3200.00", self.client.get(f"/obracuni/{obracun.id}").data)
+
+    # Proverava da tri slike daju tri pojedinačne naknade.
+    def test_tri_slike(self):
+        for broj in (2, 3):
+            db.session.add(PostMedia(post_id=self.objava, storage_name=f"slika{broj}.jpg",
+                                     original_name=f"slika{broj}.jpg", mime_type="image/jpeg", size_bytes=10))
+        db.session.commit()
+        self.prijavi(self.menadzer)
+        self.client.post(f"/menadzer/objave/{self.objava}", data={"decision": "odobrena"})
+        self.assertEqual(Activity.query.count(), 3)
+        self.prijavi(self.admin)
+        self.client.post("/obracuni/novi", data={"member_id": self.clan, "month": date.today().strftime("%Y-%m")})
+        obracun = Payroll.query.one()
+        self.assertIn(b"3600.00", self.client.get(f"/obracuni/{obracun.id}").data)
 
     # Proverava da dorada i odbijanje ne stvaraju aktivnost.
     def test_dorada_i_odbijanje(self):

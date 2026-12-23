@@ -6,14 +6,14 @@
   <div>
     <span class="eyebrow"><span class="eyebrow-dot"></span> PODEŠAVANJA</span>
     <h1>Naknade za rad</h1>
-    <p>Nova cena važi za objave prihvaćene od izabranog datuma. Ranije evidentirani rad zadržava svoju cenu.</p>
+    <p>Cena se odnosi na jedan prilog. Nova cena važi za objave prihvaćene od izabranog datuma.</p>
   </div>
 </section>
 {# Omogućava administratoru da doda novu cenu. #}
 <form class="form-card wide-form" method="post">
   <div class="form-grid">
     <label>Vrsta rada<select name="name" required>
-      {% for name in names %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+      {% for name in names %}<option value="{{ name }}">{{ activity_labels[name] }}</option>{% endfor %}
     </select></label>
     <label>Iznos (RSD)<input name="amount" type="number" min="0" step="0.01" required></label>
     <label>Važi od<input name="valid_from" type="date" required value="{{ today }}"></label>
@@ -28,7 +28,7 @@
     <thead><tr><th>VRSTA RADA</th><th>VAŽI OD</th><th>NAKNADA</th></tr></thead>
     <tbody>
       {% for type in types %}
-      <tr><td>{{ type.name }}</td><td>{{ type.valid_from.strftime('%d.%m.%Y') }}</td><td>{{ '%.2f'|format(type.amount) }} RSD</td></tr>
+      <tr><td>{{ activity_labels.get(type.name, type.name) }}</td><td>{{ type.valid_from.strftime('%d.%m.%Y') }}</td><td>{{ '%.2f'|format(type.amount) }} RSD</td></tr>
       {% endfor %}
     </tbody>
   </table></div>
