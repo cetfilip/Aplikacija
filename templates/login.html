@@ -1,1 +1,22 @@
-{% extends 'base.html' %}{% block title %}Prijava{% endblock %}{% block content %}<section class="form-layout"><div class="form-intro"><span class="eyebrow"><span class="eyebrow-dot"></span> NASTAVAK SARADNJE</span><h1>Drago nam je da ste <span>tu.</span></h1><p>Prijavite se i nastavite tamo gde je vaš tim stao.</p><div class="form-side-note">Dobra komunikacija počinje na pravom mestu.<b>✳</b></div></div><form class="form-card" method="post"><span class="eyebrow">VAŠ NALOG</span><h2>Prijava</h2><label>Korisničko ime<input name="username" required autocomplete="username" autofocus></label><label>Lozinka<input name="password" type="password" required autocomplete="current-password"></label><button class="button primary full">Prijavi se <span>↗</span></button><p class="form-switch">Još nemate nalog? <a href="{{ url_for('register') }}">Registrujte se</a></p></form></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Prijava{% endblock %}
+{% block content %}
+<section class="form-layout">
+  <div class="form-intro">
+    <span class="eyebrow">
+      <span class="eyebrow-dot"></span>NASTAVAK SARADNJE
+    </span>
+    <h1>Drago nam je da ste <span>tu.</span></h1>
+    <p>Prijavite se i nastavite tamo gde je vaš tim stao.</p>
+    <div class="form-side-note">Dobra komunikacija počinje na pravom mestu.<b>✳</b></div>
+  </div>
+  <form class="form-card" method="post">
+    <span class="eyebrow">VAŠ NALOG</span>
+    <h2>Prijava</h2>
+    <label>Korisničko ime<input name="username" required autocomplete="username" autofocus></label>
+    <label>Lozinka<input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="button primary full">Prijavi se <span>↗</span></button>
+    <p class="form-switch">Još nemate nalog? <a href="{{ url_for('register') }}">Registrujte se</a></p>
+  </form>
+</section>
+{% endblock %}
