@@ -1,1 +1,32 @@
-{% extends 'base.html' %}{% block title %}Novi obračun{% endblock %}{% block content %}<section class="page-heading"><div><a class="back-link" href="{{ url_for('payroll_list') }}">← Svi obračuni</a><span class="eyebrow"><span class="eyebrow-dot"></span> MESEČNA NAKNADA</span><h1>Pripremite nacrt obračuna.</h1><p>U nacrt će ući sve potvrđene aktivnosti izabranog člana za izabrani mesec koje već nisu obračunate.</p></div></section><form class="form-card wide-form" method="post"><div class="form-grid"><label>Član<select name="member_id" required><option value="">Izaberite člana</option>{% for member in members %}<option value="{{ member.id }}">{{ member.full_name }}</option>{% endfor %}</select></label><label>Mesec obračuna<input type="month" name="month" max="{{ max_month }}" required></label></div>{% if not members %}<p class="inline-warning">Nema aktivnih članova za obračun.</p>{% endif %}<div class="form-actions"><a class="button quiet" href="{{ url_for('payroll_list') }}">Odustani</a><button class="button primary" {% if not members %}disabled{% endif %}>Napravi nacrt <span>↗</span></button></div></form>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Novi obračun{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <a class="back-link" href="{{ url_for('payroll_list') }}">← Svi obračuni</a>
+    <span class="eyebrow"><span class="eyebrow-dot"></span> MESEČNA NAKNADA</span>
+    <h1>Pripremite nacrt obračuna.</h1>
+    <p>U nacrt će ući sve potvrđene aktivnosti izabranog člana za izabrani mesec koje već nisu obračunate.</p>
+  </div>
+</section>
+<form class="form-card wide-form" method="post">
+  <div class="form-grid">
+    <label>Član<select name="member_id" required>
+      <option value="">Izaberite člana</option>
+      {% for member in members %}
+      <option value="{{ member.id }}">{{ member.full_name }}</option>
+      {% endfor %}
+    </select>
+    </label>
+    <label>Mesec obračuna<input type="month" name="month" max="{{ max_month }}" required></label>
+  </div>
+  {% if not members %}
+  <p class="inline-warning">Nema aktivnih članova za obračun.</p>
+  {% endif %}
+  <div class="form-actions">
+    <a class="button quiet" href="{{ url_for('payroll_list') }}">Odustani</a>
+    <button class="button primary" {% if not members %}disabled{% endif %}>Napravi nacrt <span>↗</span>
+    </button>
+  </div>
+</form>
+{% endblock %}
