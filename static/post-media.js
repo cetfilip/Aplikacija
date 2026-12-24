@@ -8,8 +8,6 @@
   const container = form.querySelector("[data-new-media]");
   const status = form.querySelector("[data-media-status]");
   const existing = [...form.querySelectorAll('input[name="remove_media"]')];
-  const maxFiles = 5;
-  const maxFileSize = 25 * 1024 * 1024;
   let selected = [];
 
   // Ako pregledač ne podržava dodavanje fajlova, ostavlja izvorni višestruki izbor.
@@ -26,13 +24,12 @@
   }
 
   // Vraća objedinjeni izbor u polje koje se šalje serveru.
-  function render(message = "") {
+  function render() {
     const transfer = new DataTransfer();
     selected.forEach((file) => transfer.items.add(file));
     input.files = transfer.files;
     const count = retainedCount() + selected.length;
     input.required = retainedCount() === 0;
-    input.setCustomValidity(count > maxFiles ? "Dozvoljeno je najviše 5 priloga." : "");
     list.replaceChildren();
     container.hidden = selected.length === 0;
 
@@ -54,31 +51,20 @@
       list.append(row);
     });
 
-    status.textContent = count > maxFiles
-      ? "Uklonite višak priloga pre slanja."
-      : message || `Ukupno priloga: ${count} od ${maxFiles}.`;
+    status.textContent = `Ukupno priloga: ${count}.`;
   }
 
   // Dodaje nove fajlove postojećem izboru i preskače duplikate.
   input.addEventListener("change", () => {
     const incoming = [...input.files];
-    let message = "";
     for (const file of incoming) {
       const duplicate = selected.some((item) =>
         item.name === file.name && item.size === file.size && item.lastModified === file.lastModified
       );
       if (duplicate) continue;
-      if (file.size > maxFileSize) {
-        message = "Fajl veći od 25 MB nije dodat.";
-        continue;
-      }
-      if (retainedCount() + selected.length >= maxFiles) {
-        message = "Možete imati najviše 5 priloga.";
-        continue;
-      }
       selected.push(file);
     }
-    render(message);
+    render();
   });
 
   // Usklađuje broj priloga kada se menja izbor postojećih fajlova.

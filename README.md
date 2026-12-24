@@ -23,7 +23,7 @@ Izabrani obim obuhvata glavne procese iz dostavljenih dijagrama:
 
 ER model je primenjen kroz potrebne entitete i veze. Primarni i strani ključevi koriste `VARCHAR(32)`. Aplikacija generiše identifikatore pomoću UUID vrednosti. Nazivi kolona u MySQL bazi su na srpskom, bez dijakritika. Strani ključevi štite povezane podatke. Zadržani su cenovnik aktivnosti i istorija važenja cena. Python računa ukupnu naknadu iz cena povezanih aktivnosti pri prikazu obračuna. Jedinstveno ograničenje sprečava dupli obračun člana za isti mesec, a primarni ključ stavke sprečava isplatu aktivnosti više puta.
 
-Slike i video datoteke čuvaju se u `instance/media/`, a MySQL sadrži samo podatke o prilogu i vezu sa objavom. Dozvoljeni su JPEG, PNG, WebP, MP4 i WebM: do 5 priloga, 25 MB po fajlu i 64 MB po slanju. Prilozi su dostupni prijavljenom autoru, menadžeru i administratoru.
+Slike i video datoteke čuvaju se u instance/media/, a MySQL sadrži samo podatke o prilogu i vezu sa objavom. Podržani formati su JPEG, PNG, WebP, MP4 i WebM. Prilozi su dostupni prijavljenom autoru, menadžeru i administratoru.
 
 Tok se završava prihvatanjem sadržaja spremnog za objavu. Stvarno objavljivanje na društvenim mrežama se ne evidentira i nema posebnu naknadu. Direktno objavljivanje preko API-ja, automatska obaveštenja i administratorski ekran za promenu uloga nisu deo ove verzije. Član se može registrovati, a početni menadžer i administrator dodaju se probnim podacima.
 

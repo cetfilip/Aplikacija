@@ -1,3 +1,4 @@
+import mimetypes
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -20,8 +21,6 @@ VIDEO_ACTIVITY = "Video objava"
 ACTIVITY_NAMES = (IMAGE_ACTIVITY, VIDEO_ACTIVITY)
 ACTIVITY_LABELS = {IMAGE_ACTIVITY: "Slika", VIDEO_ACTIVITY: "Video"}
 DEMO_AMOUNTS = (Decimal("1200.00"), Decimal("2000.00"))
-MAX_MEDIA_COUNT = 5
-MAX_MEDIA_BYTES = 25 * 1024 * 1024
 
 # Priprema adresu MySQL baze iz podešavanja okruženja.
 def mysql_url():
@@ -41,40 +40,19 @@ def mysql_url():
         query={"charset": "utf8mb4"},
     )
 
-# Proverava tip i veličinu svakog medijskog priloga.
+# Priprema priloge za čuvanje.
 def inspect_uploads():
     uploads = []
-    # Prolazi kroz zapise i obrađuje svaki izabrani element.
+    # Priprema metapodatke izabranih priloga za čuvanje.
     for file in request.files.getlist("media"):
-        # Preskače prazno polje za prilog.
         if not file or not file.filename:
             continue
-        header = file.stream.read(256)
+        name = secure_filename(file.filename)[:200] or "medij"
         file.stream.seek(0, os.SEEK_END)
         size = file.stream.tell()
         file.stream.seek(0)
-        # Prepoznaje format slike ili videa po početnim bajtovima.
-        if header.startswith(b"\xff\xd8\xff"):
-            extension, mime = "jpg", "image/jpeg"
-        # Prepoznaje format slike ili videa po početnim bajtovima.
-        elif header.startswith(b"\x89PNG\r\n\x1a\n"):
-            extension, mime = "png", "image/png"
-        # Proverava WebP oznaku u zaglavlju.
-        elif header[:4] == b"RIFF" and header[8:12] == b"WEBP":
-            extension, mime = "webp", "image/webp"
-        # Prepoznaje MP4 po oznaci u zaglavlju.
-        elif header[4:8] == b"ftyp":
-            extension, mime = "mp4", "video/mp4"
-        # Prepoznaje format slike ili videa po početnim bajtovima.
-        elif header.startswith(b"\x1a\x45\xdf\xa3"):
-            extension, mime = "webm", "video/webm"
-        # Nastavlja obradu prema ishodu prethodnog bloka.
-        else:
-            raise ValueError("Dozvoljeni su JPEG, PNG, WebP, MP4 i WebM fajlovi.")
-        # Odbija prilog koji prelazi dozvoljenu veličinu.
-        if size > MAX_MEDIA_BYTES:
-            raise ValueError("Jedan fajl može imati najviše 25 MB.")
-        name = secure_filename(file.filename)[:200] or f"medij.{extension}"
+        extension = Path(name).suffix.lstrip(".").lower()
+        mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
         uploads.append((file, name, extension, mime, size))
     return uploads
 
@@ -84,9 +62,6 @@ def create_app():
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY", "local-development-key-change-before-deployment"),
         SQLALCHEMY_DATABASE_URI=mysql_url(),
-        SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
-        MAX_CONTENT_LENGTH=64 * 1024 * 1024,
     )
     os.makedirs(app.instance_path, exist_ok=True)
     media_dir = Path(app.instance_path) / "media"
@@ -289,9 +264,6 @@ def create_app():
                     # Svaka objava mora imati sliku ili video.
                     if not uploads:
                         raise ValueError("Dodajte najmanje jednu sliku ili video.")
-                    # Proverava ograničenje broja medijskih priloga.
-                    if len(uploads) > MAX_MEDIA_COUNT:
-                        raise ValueError("Objava može imati najviše 5 medijskih priloga.")
                 # Obrađuje grešku i sprečava prekid aplikacije.
                 except ValueError as error:
                     flash(str(error), "error")
@@ -330,9 +302,6 @@ def create_app():
                     # Proverava da izabrani prilozi pripadaju objavi.
                     if len(removed) != len(remove_ids):
                         raise ValueError("Izabran je nevažeći medijski prilog.")
-                    # Proverava ograničenje broja medijskih priloga.
-                    if len(post.media) - len(removed) + len(uploads) > MAX_MEDIA_COUNT:
-                        raise ValueError("Objava može imati najviše 5 medijskih priloga.")
                     # Sprečava slanje objave bez priloga nakon izmene.
                     if not len(post.media) - len(removed) + len(uploads):
                         raise ValueError("Dodajte najmanje jednu sliku ili video.")
