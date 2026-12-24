@@ -1,1 +1,27 @@
-{% extends 'base.html' %}{% block title %}Novi nalog{% endblock %}{% block content %}<section class="form-layout"><div class="form-intro"><span class="eyebrow"><span class="eyebrow-dot"></span> DOBRO DOŠLI U EKIPU</span><h1>Napravite prostor za <span>svoje ideje.</span></h1><p>Nalog člana omogućava slanje objava, pregled komentara i evidenciju aktivnosti.</p><div class="form-side-note">Mala ekipa. Zajednički glas.<b>✳</b></div></div><form class="form-card" method="post"><span class="eyebrow">POČNIMO OD VAS</span><h2>Novi nalog</h2><div class="form-grid"><label>Ime<input name="first_name" maxlength="50" required autocomplete="given-name"></label><label>Prezime<input name="last_name" maxlength="50" required autocomplete="family-name"></label></div><label>Imejl adresa<input name="email" type="email" maxlength="120" required autocomplete="email"></label><label>Korisničko ime<input name="username" maxlength="50" required autocomplete="username"></label><label>Lozinka<input name="password" type="password" minlength="8" required autocomplete="new-password"><small>Najmanje 8 znakova.</small></label><button class="button primary full">Kreiraj nalog <span>↗</span></button><p class="form-switch">Već imate nalog? <a href="{{ url_for('login') }}">Prijavite se</a></p></form></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Novi nalog{% endblock %}
+{% block content %}
+<section class="form-layout">
+  <div class="form-intro">
+    <span class="eyebrow">
+      <span class="eyebrow-dot"></span> DOBRO DOŠLI U EKIPU</span>
+    <h1>Napravite prostor za <span>svoje ideje.</span>
+    </h1>
+    <p>Nalog člana omogućava slanje objava, pregled komentara i evidenciju aktivnosti.</p>
+    <div class="form-side-note">Mala ekipa. Zajednički glas.<b>✳</b></div>
+  </div>
+  <form class="form-card" method="post">
+    <span class="eyebrow">POČNIMO OD VAS</span>
+    <h2>Novi nalog</h2>
+    <div class="form-grid">
+      <label>Ime<input name="first_name" maxlength="50" required autocomplete="given-name"></label>
+      <label>Prezime<input name="last_name" maxlength="50" required autocomplete="family-name"></label>
+    </div>
+    <label>Imejl adresa<input name="email" type="email" maxlength="120" required autocomplete="email"></label>
+    <label>Korisničko ime<input name="username" maxlength="50" required autocomplete="username"></label>
+    <label>Lozinka<input name="password" type="password" minlength="8" required autocomplete="new-password"><small>Najmanje 8 znakova.</small></label>
+    <button class="button primary full">Kreiraj nalog <span>↗</span></button>
+    <p class="form-switch">Već imate nalog? <a href="{{ url_for('login') }}">Prijavite se</a></p>
+  </form>
+</section>
+{% endblock %}
